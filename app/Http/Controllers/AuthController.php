@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Auth\Events\PasswordReset; // <-- ADDED FOR EMAIL RESET
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use App\Notifications\StaffRegistrationReceived;
 use App\Support\SystemAudit;
@@ -362,21 +363,14 @@ class AuthController extends Controller
     {
         $request->validate(
             [
-                'token' => ['required'],
-                'email' => ['required', 'email'],
+                'token' => ['required', 'string'],
+                'email' => ['required', 'string', 'email'],
                 'password' => [
                     'bail',
                     'required',
                     'string',
                     'min:8',
                     'confirmed',
-                    function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
-                        $user = User::where('email', $request->input('email'))->first();
-
-                        if ($user && Hash::check($value, $user->password)) {
-                            $fail('Your new password must be different from your current password.');
-                        }
-                    },
                 ],
             ],
             [
@@ -392,6 +386,13 @@ class AuthController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user, $password) {
+                // The password broker validates the token before invoking this callback.
+                if (Hash::check($password, $user->password)) {
+                    throw ValidationException::withMessages([
+                        'password' => 'Your new password must be different from your current password.',
+                    ]);
+                }
+
                 $user->forceFill([
                     'password' => Hash::make($password)
                 ])->setRememberToken(Str::random(60));

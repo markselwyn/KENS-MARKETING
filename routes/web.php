@@ -41,14 +41,14 @@ Route::middleware('guest')->group(function () {
     Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
     
     // 2. Process the "Enter Email" form and send the link
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])->name('password.email');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])->middleware('throttle:password-reset-email')->name('password.email');
     
     // 3. Show the "Enter New Password" form (User clicked the email link)
     // NOTE: This must be named exactly 'password.reset' for Laravel's mailer to work
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
     
     // 4. Process the "Enter New Password" form and save to database
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset')->name('password.update');
     
 });
 
