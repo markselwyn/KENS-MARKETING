@@ -6,10 +6,6 @@
 @section('content')
 
 <style>
-    .locked-table-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-    .locked-table-scroll::-webkit-scrollbar-track { background: transparent; }
-    .locked-table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-    .locked-table-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 </style>
 
 <div class="space-y-6 print:hidden">
@@ -248,7 +244,7 @@
 
         </div>
         
-        <div class="overflow-x-auto overflow-y-auto locked-table-scroll" style="height: 750px;">
+        <div class="overflow-x-auto">
             <table class="w-full text-sm text-left text-gray-500 relative">
                 <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0 z-10 shadow-sm border-b border-gray-200">
                     <tr>

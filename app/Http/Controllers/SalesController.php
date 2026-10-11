@@ -27,16 +27,36 @@ class SalesController extends Controller
         $query = Sale::with('product');
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                // Search by Customer Name
+            $search = trim((string) $request->input('search'));
+            $receiptId = preg_match('/^(?:#?RC-?)?0*(\d+)$/i', $search, $matches)
+                ? (int) $matches[1]
+                : null;
+            $searchDates = $this->searchDates($search);
+            $searchMonth = $this->searchMonth($search);
+
+            $query->where(function ($q) use ($search, $receiptId, $searchDates, $searchMonth) {
                 $q->where('customer_name', 'like', "%{$search}%")
-                  // Or Search by Product Name (via relationship)
-                  ->orWhereHas('product', function($subQuery) use ($search) {
-                      $subQuery->where('product_name', 'like', "%{$search}%");
-                  })
-                  // Or Search by Receipt Number
-                  ->orWhere('id', 'like', "%{$search}%"); 
+                    ->orWhereHas('product', function ($subQuery) use ($search) {
+                        $subQuery->where('product_name', 'like', "%{$search}%");
+                    });
+
+                if ($receiptId !== null) {
+                    $q->orWhere('id', $receiptId);
+                }
+
+                foreach ($searchDates as $searchDate) {
+                    $q->orWhereDate('created_at', $searchDate);
+                }
+
+                if ($searchMonth !== null) {
+                    $q->orWhere(function ($monthQuery) use ($searchMonth) {
+                        $monthQuery->whereMonth('created_at', $searchMonth['month']);
+
+                        if ($searchMonth['year'] !== null) {
+                            $monthQuery->whereYear('created_at', $searchMonth['year']);
+                        }
+                    });
+                }
             });
         }
 
@@ -109,6 +129,76 @@ class SalesController extends Controller
         }
 
         return view('sales', compact('products', 'recentSales', 'todaySales', 'weekSales', 'monthSales', 'topSellers', 'chartData', 'weeklyChartData', 'forecastTitle', 'forecastText', 'forecastValue'));
+    }
+
+    /**
+     * Convert common user-entered and ledger date formats to a database date.
+     */
+    private function searchDates(string $search): array
+    {
+        $formats = [
+            'Y-m-d',
+            'Y-m-d H:i',
+            'm/d/Y',
+            'd/m/Y',
+            'm-d-Y',
+            'd-m-Y',
+            'M d, Y',
+            'F d, Y',
+            'M d, Y h:i A',
+            'F d, Y h:i A',
+            'M d',
+            'F d',
+        ];
+        $dates = [];
+
+        foreach ($formats as $format) {
+            try {
+                $date = Carbon::createFromFormat('!'.$format, $search);
+
+                if ($date !== false && strcasecmp($date->format($format), $search) === 0) {
+                    if (!str_contains($format, 'Y')) {
+                        $date->year(now()->year);
+                    }
+
+                    $dates[] = $date->toDateString();
+                }
+            } catch (\Throwable) {
+                // Continue checking the remaining supported date formats.
+            }
+        }
+
+        return array_values(array_unique($dates));
+    }
+
+    /**
+     * Recognize a month name with an optional year, for example "Aug" or
+     * "August 2026". A month without a year searches that month in all years.
+     *
+     * @return array{month: int, year: int|null}|null
+     */
+    private function searchMonth(string $search): ?array
+    {
+        if (!preg_match('/^([a-z]+)(?:\s+(\d{4}))?$/i', $search, $matches)) {
+            return null;
+        }
+
+        foreach (['M', 'F'] as $format) {
+            try {
+                $month = Carbon::createFromFormat('!'.$format, $matches[1]);
+
+                if ($month !== false && strcasecmp($month->format($format), $matches[1]) === 0) {
+                    return [
+                        'month' => $month->month,
+                        'year' => isset($matches[2]) ? (int) $matches[2] : null,
+                    ];
+                }
+            } catch (\Throwable) {
+                // Try the other full or abbreviated month-name format.
+            }
+        }
+
+        return null;
     }
 
     /**

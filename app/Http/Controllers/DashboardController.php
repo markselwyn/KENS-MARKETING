@@ -105,7 +105,7 @@ class DashboardController extends Controller
         if ($criticalItem) {
             $insight1Title = "Depletion Warning";
             if ($criticalItem->in_stock == 0) {
-                $insight1Text = "<strong>{$criticalItem->product_name}</strong> is currently <strong>Out of Stock</strong>. Immediate replenishment required.";
+                $insight1Text = "<strong>{$criticalItem->product_name}</strong> is currently <strong>Out of Stock</strong>. Restocking required.";
                 $insight1Badge = "Out of Stock";
                 $insight1Color = "red";
             } else {
@@ -131,12 +131,12 @@ class DashboardController extends Controller
             $percentage = round(($topCategory->total_sales / $grossRevenue) * 100);
             $formattedAmount = number_format($topCategory->total_sales, 2);
             
-            $insight2Title = "Sales Pattern Detected";
+            $insight2Title = "Top Selling Category";
             $insight2Text = "<strong>{$topCategory->category}</strong> category accounts for <strong>{$percentage}%</strong> of total gross revenue (₱{$formattedAmount}). Prioritize marketing and display space for this category.";
-            $insight2Btn = "View Sales Analytics";
+            $insight2Btn = "View Sales";
             $insight2Link = url('/sales');
         } else {
-            $insight2Title = "Sales Pattern Detected";
+            $insight2Title = "Top Selling Category";
             $insight2Text = "Insufficient sales history to compute category trends. Record additional transactions in the Sales Module.";
             $insight2Btn = "Go to Sales Module";
             $insight2Link = url('/sales');

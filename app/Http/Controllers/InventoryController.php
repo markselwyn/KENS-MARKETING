@@ -50,7 +50,7 @@ class InventoryController extends Controller
         }
 
         // OPTIMIZATION: Paginate the filtered results & append URL parameters so "Next" remembers the search
-        $products = $query->orderBy('updated_at', 'desc')->paginate(15)->appends($request->all()); 
+        $products = $query->orderBy('updated_at', 'desc')->paginate(10)->appends($request->all()); 
         
         // Fetch all unique categories from the database for the dynamic dropdown
         $categories = Product::pluck('category')->unique()->filter()->sort();

@@ -295,7 +295,7 @@
                     <i class="fa-solid fa-search absolute left-3 text-gray-400 text-xs"></i>
                     
                     <!-- Search Input -->
-                    <input type="text" name="search" id="salesSearchInput" value="{{ request('search') }}" onkeyup="debounceAjaxFilter()" placeholder="Search Name, Item, or RC#..." class="pl-8 pr-16 py-2.5 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-full transition-all shadow-sm" autocomplete="off">
+                    <input type="text" name="search" id="salesSearchInput" value="{{ request('search') }}" onkeyup="debounceAjaxFilter()" placeholder="Search date, customer, product, or RC#..." aria-label="Search sales by date, customer, product, or receipt number" class="pl-8 pr-16 py-2.5 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-full transition-all shadow-sm" autocomplete="off">
                     
                     <!-- Integrated Clear Button (X) -->
                     <button type="button" id="salesClearBtn" onclick="clearSearch()" class="absolute right-10 text-gray-400 hover:text-red-500 transition-colors p-1" style="{{ request('search') ? 'display:block;' : 'display:none;' }}" title="Clear search">

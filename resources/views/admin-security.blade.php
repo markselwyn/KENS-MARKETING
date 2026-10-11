@@ -113,7 +113,7 @@
                     <h2 class="text-md font-semibold text-gray-800 flex items-center gap-2">
                         <i class="fa-solid fa-clipboard-list text-navy-700"></i> Admin & Staff Activity Trail
                     </h2>
-                    <span class="text-xs font-medium text-gray-500 bg-white border border-gray-200 px-2 py-1 rounded-md shadow-sm whitespace-nowrap">{{ $systemLogs->count() }} {{ $hasAuditFilters ? 'Matching' : 'Recent' }} Actions</span>
+                    <span class="text-xs font-medium text-gray-500 bg-white border border-gray-200 px-2 py-1 rounded-md shadow-sm whitespace-nowrap">{{ number_format($systemLogs->total()) }} {{ $hasAuditFilters ? 'Matching' : 'Recorded' }} Actions</span>
                 </div>
 
                 <form id="auditFilterForm" method="GET" action="{{ route('admin.security') }}" class="p-4 border-b border-gray-100 bg-white" aria-label="Filter security activity">

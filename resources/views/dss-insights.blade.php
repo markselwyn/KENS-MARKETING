@@ -34,19 +34,19 @@
         </div>
     </div>
 
-    <!-- KPI ALGORITHM CARDS -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 animate-fade-in">
-        
+    <!-- KPI ALGORITHM CARDS (4 CARDS) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8 animate-fade-in">
+
         <!-- FAST-SELLING PRODUCT CARD -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
             <div>
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-lg bg-green-100 text-green-600 flex items-center justify-center text-lg">
+                    <div class="w-9 h-9 shrink-0 rounded-lg bg-green-100 text-green-600 flex items-center justify-center text-base">
                         <i class="fa-solid fa-bolt"></i>
                     </div>
-                    <h3 class="font-bold text-gray-800">Fast-Selling Product</h3>
+                    <h3 class="font-bold text-gray-800 text-sm leading-tight">Fast-Selling Product</h3>
                 </div>
-                <p class="text-sm text-gray-600 mb-4">
+                <p class="text-xs text-gray-600 mb-4 leading-relaxed">
                     @if($fastMover)
                         Data shows the <strong>{{ $fastMover->product_name }}</strong> is moving at a high velocity ({{ $fastMover->total_sold }} units sold recently). It is currently your top-performing item.
                     @else
@@ -55,69 +55,115 @@
                 </p>
             </div>
             @if($fastMover)
-                <div class="bg-green-50 border-l-4 border-green-500 p-3 rounded-r text-xs mb-3">
-                    <span class="font-bold text-green-800"><i class="fa-regular fa-lightbulb mr-1"></i> Recommendation:</span>
-                    <span class="text-green-700"> Increase minimum safety stock to prevent lost sales. Current stock is {{ $fastMover->in_stock }} units.</span>
+                <div>
+                    <div class="bg-green-50 border-l-4 border-green-500 p-3 rounded-r text-xs mb-3">
+                        <span class="font-bold text-green-800"><i class="fa-regular fa-lightbulb mr-1"></i> Recommendation:</span>
+                        <span class="text-green-700"> Increase minimum safety stock to prevent lost sales. Current stock is {{ $fastMover->in_stock }} units.</span>
+                    </div>
+                    <button onclick="openDssModal('fastMoverModal')" class="text-xs text-green-700 font-semibold hover:text-green-800 flex items-center gap-1 transition-colors group">
+                        View full list <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
+                    </button>
                 </div>
-                <button onclick="openDssModal('fastMoverModal')" class="text-xs text-green-700 font-semibold hover:text-green-800 flex items-center gap-1 transition-colors group">
-                    View full list <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
-                </button>
             @endif
         </div>
 
-        <!-- SLOW-MOVING / STAGNANT CAPITAL CARD -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
+        <!-- SLOW-MOVING PRODUCT CARD (no sales / slow sales, up to 3 months) -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
             <div>
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center text-lg">
+                    <div class="w-9 h-9 shrink-0 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center text-base">
                         <i class="fa-solid fa-hourglass-half"></i>
                     </div>
-                    <h3 class="font-bold text-gray-800">Slow-Moving Product</h3>
+                    <h3 class="font-bold text-gray-800 text-sm leading-tight">Slow-Moving Product</h3>
                 </div>
-                <p class="text-sm text-gray-600 mb-4">
+                <p class="text-xs text-gray-600 mb-4 leading-relaxed">
                     @if($stagnantProduct)
-                        You have <strong>₱{{ number_format($stagnantProduct->in_stock * $stagnantProduct->unit_price, 2) }}</strong> tied up in {{ $stagnantProduct->product_name }}. 0 units have been sold in the last 45 days.
+                        <strong>{{ $allStagnantProducts->count() }}</strong> product(s) are selling slowly, tying up
+                        <strong>₱{{ number_format($slowMovingCapital, 2) }}</strong>.
+                        Top item: <strong>{{ $stagnantProduct->product_name }}</strong>
+                        ({{ $stagnantProduct->days_idle }} days without a sale, {{ $stagnantProduct->sold_90d }} unit(s) sold in the last 3 months).
                     @else
-                        Capital allocation is healthy. No severely stagnant items detected in the last 45 days.
+                        Capital allocation is healthy. No slow-moving items detected (30 to 90 days).
                     @endif
                 </p>
             </div>
-            @if($stagnantProduct)
+            <div>
                 <div class="bg-orange-50 border-l-4 border-orange-500 p-3 rounded-r text-xs mb-3">
                     <span class="font-bold text-orange-800"><i class="fa-regular fa-lightbulb mr-1"></i> Recommendation:</span>
-                    <span class="text-orange-700"> Apply a markdown promo to stimulate sales and recover capital.</span>
+                    @if($stagnantProduct)
+                        <span class="text-orange-700"> Apply a markdown promo to stimulate sales before it becomes non-moving.</span>
+                    @else
+                        <span class="text-orange-700"> Keep monitoring. Items with no sales for 30 to 90 days will appear here.</span>
+                    @endif
                 </div>
                 <button onclick="openDssModal('stagnantModal')" class="text-xs text-orange-700 font-semibold hover:text-orange-800 flex items-center gap-1 transition-colors group">
-                    View all stagnant items <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
+                    View all slow-moving items <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
                 </button>
-            @endif
+            </div>
+        </div>
+
+        <!-- NON-MOVING PRODUCT CARD (no sales for more than 3 months) -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
+            <div>
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-9 h-9 shrink-0 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center text-base">
+                        <i class="fa-solid fa-box-archive"></i>
+                    </div>
+                    <h3 class="font-bold text-gray-800 text-sm leading-tight">Non-Moving Product</h3>
+                </div>
+                <p class="text-xs text-gray-600 mb-4 leading-relaxed">
+                    @if($nonMovingProduct)
+                        <strong>{{ $allNonMovingProducts->count() }}</strong> product(s) have had <strong>no sales for over 3 months</strong>, tying up
+                        <strong>₱{{ number_format($nonMovingCapital, 2) }}</strong>.
+                        Top item: <strong>{{ $nonMovingProduct->product_name }}</strong>
+                        ({{ $nonMovingProduct->days_idle }} days without a sale).
+                    @else
+                        No non-moving items detected. Every product in stock has sold within the last 3 months.
+                    @endif
+                </p>
+            </div>
+            <div>
+                <div class="bg-purple-50 border-l-4 border-purple-500 p-3 rounded-r text-xs mb-3">
+                    <span class="font-bold text-purple-800"><i class="fa-regular fa-lightbulb mr-1"></i> Recommendation:</span>
+                    @if($nonMovingProduct)
+                        <span class="text-purple-700"> Run a clearance sale, bundle it with a fast-seller, or stop reordering this item.</span>
+                    @else
+                        <span class="text-purple-700"> Keep monitoring. Items with no sales for over 3 months will appear here.</span>
+                    @endif
+                </div>
+                <button onclick="openDssModal('nonMovingModal')" class="text-xs text-purple-700 font-semibold hover:text-purple-800 flex items-center gap-1 transition-colors group">
+                    View non-moving items <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
+                </button>
+            </div>
         </div>
 
         <!-- RESTOCK ACTION REQUIRED CARD -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow relative">
             <div>
                 <div class="flex items-center gap-3 mb-4">
-                    <div class="w-10 h-10 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-lg">
+                    <div class="w-9 h-9 shrink-0 rounded-lg bg-red-100 text-red-600 flex items-center justify-center text-base">
                         <i class="fa-solid fa-cart-arrow-down"></i>
                     </div>
-                    <h3 class="font-bold text-gray-800">Restock Action Required</h3>
+                    <h3 class="font-bold text-gray-800 text-sm leading-tight">Restock Action Required</h3>
                 </div>
-                <p class="text-sm text-gray-600 mb-4">
+                <p class="text-xs text-gray-600 mb-4 leading-relaxed">
                     @if($criticalRestock)
-                        The <strong>{{ $criticalRestock->product_name }}</strong> has reached a critical stock level ({{ $criticalRestock->in_stock }} units left). 
+                        The <strong>{{ $criticalRestock->product_name }}</strong> has reached a critical stock level ({{ $criticalRestock->in_stock }} units left).
                     @else
                         All products are currently above their minimum reorder points. No urgent action required.
                     @endif
                 </p>
             </div>
             @if($criticalRestock)
-                <div class="bg-red-50 border-l-4 border-red-500 p-3 rounded-r text-xs mb-3">
-                    <span class="font-bold text-red-800"><i class="fa-regular fa-lightbulb mr-1"></i> Recommendation:</span>
-                    <span class="text-red-700"> Generate a restock order for {{ $criticalRestock->reorder_point * 3 }} units immediately to avoid a stockout.</span>
+                <div>
+                    <div class="bg-red-50 border-l-4 border-red-500 p-3 rounded-r text-xs mb-3">
+                        <span class="font-bold text-red-800"><i class="fa-regular fa-lightbulb mr-1"></i> Recommendation:</span>
+                        <span class="text-red-700"> Generate a restock order for {{ $criticalRestock->reorder_point * 3 }} units immediately to avoid a stockout.</span>
+                    </div>
+                    <button onclick="openDssModal('restockModal')" class="text-xs text-red-700 font-semibold hover:text-red-800 flex items-center gap-1 transition-colors group">
+                        View critical stock list <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
+                    </button>
                 </div>
-                <button onclick="openDssModal('restockModal')" class="text-xs text-red-700 font-semibold hover:text-red-800 flex items-center gap-1 transition-colors group">
-                    View critical stock list <i class="fa-solid fa-arrow-right transform group-hover:translate-x-1 transition-transform"></i>
-                </button>
             @endif
         </div>
 
@@ -330,12 +376,12 @@
     </div>
 </div>
 
-<!-- STAGNANT CAPITAL MODAL -->
+<!-- SLOW-MOVING MODAL -->
 <div id="stagnantModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center transition-opacity opacity-0 no-print p-4">
-    <div class="bg-white rounded-2xl w-full max-w-3xl shadow-2xl flex flex-col max-h-full transform scale-95 transition-transform duration-300" id="stagnantModalContent">
+    <div class="bg-white rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-full transform scale-95 transition-transform duration-300" id="stagnantModalContent">
         <div class="flex items-center justify-between p-5 border-b border-gray-100 bg-orange-500 text-white rounded-t-2xl shrink-0">
             <h3 class="text-lg font-semibold flex items-center gap-2">
-                <i class="fa-solid fa-hourglass-half"></i> Stagnant Capital Report (>45 Days Inactive)
+                <i class="fa-solid fa-hourglass-half"></i> Slow-Moving Report (30 to 90 Days, Low or No Sales)
             </h3>
             <button onclick="closeDssModal('stagnantModal')" class="text-white/80 hover:text-white transition-colors focus:outline-none">
                 <i class="fa-solid fa-xmark text-xl"></i>
@@ -347,6 +393,8 @@
                     <tr>
                         <th class="px-4 py-3 font-semibold tracking-wider">Product Name</th>
                         <th class="px-4 py-3 text-center font-semibold tracking-wider">Unsold Stock</th>
+                        <th class="px-4 py-3 text-center font-semibold tracking-wider">Sold (Last 90 Days)</th>
+                        <th class="px-4 py-3 text-center font-semibold tracking-wider">Days Without Sale</th>
                         <th class="px-4 py-3 text-right font-semibold tracking-wider">Unit Value</th>
                         <th class="px-4 py-3 text-right font-semibold tracking-wider">Total Capital Tied Up</th>
                     </tr>
@@ -356,17 +404,62 @@
                         <tr class="hover:bg-gray-50 transition-colors">
                             <td class="px-4 py-3 text-gray-800 font-medium truncate max-w-[200px]" title="{{ $item->product_name }}">{{ $item->product_name }}</td>
                             <td class="px-4 py-3 text-center font-bold text-orange-600">{{ $item->in_stock }}</td>
+                            <td class="px-4 py-3 text-center text-gray-600">{{ $item->sold_90d }}</td>
+                            <td class="px-4 py-3 text-center text-gray-600">{{ $item->days_idle }}</td>
                             <td class="px-4 py-3 text-right text-gray-500">₱{{ number_format($item->unit_price, 2) }}</td>
-                            <td class="px-4 py-3 text-right font-bold text-gray-900">₱{{ number_format($item->in_stock * $item->unit_price, 2) }}</td>
+                            <td class="px-4 py-3 text-right font-bold text-gray-900">₱{{ number_format($item->capital_tied, 2) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-4 py-6 text-center text-gray-500 italic">No stagnant capital detected.</td></tr>
+                        <tr><td colspan="6" class="px-4 py-6 text-center text-gray-500 italic">No slow-moving products detected.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         <div class="p-4 border-t border-gray-100 bg-gray-50 flex justify-end">
             <button onclick="closeDssModal('stagnantModal')" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm focus:outline-none">Close Window</button>
+        </div>
+    </div>
+</div>
+
+<!-- NON-MOVING MODAL -->
+<div id="nonMovingModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center transition-opacity opacity-0 no-print p-4">
+    <div class="bg-white rounded-2xl w-full max-w-3xl shadow-2xl flex flex-col max-h-full transform scale-95 transition-transform duration-300" id="nonMovingModalContent">
+        <div class="flex items-center justify-between p-5 border-b border-gray-100 bg-purple-600 text-white rounded-t-2xl shrink-0">
+            <h3 class="text-lg font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-box-archive"></i> Non-Moving Report (No Sales for Over 3 Months)
+            </h3>
+            <button onclick="closeDssModal('nonMovingModal')" class="text-white/80 hover:text-white transition-colors focus:outline-none">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <div class="overflow-y-auto p-0 flex-1 custom-scrollbar">
+            <table class="w-full text-sm text-left text-gray-500">
+                <thead class="text-[10px] text-gray-400 uppercase bg-white sticky top-0 border-b border-gray-100">
+                    <tr>
+                        <th class="px-4 py-3 font-semibold tracking-wider">Product Name</th>
+                        <th class="px-4 py-3 text-center font-semibold tracking-wider">Unsold Stock</th>
+                        <th class="px-4 py-3 text-center font-semibold tracking-wider">Days Without Sale</th>
+                        <th class="px-4 py-3 text-right font-semibold tracking-wider">Unit Value</th>
+                        <th class="px-4 py-3 text-right font-semibold tracking-wider">Total Capital Tied Up</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($allNonMovingProducts as $item)
+                        <tr class="hover:bg-gray-50 transition-colors">
+                            <td class="px-4 py-3 text-gray-800 font-medium truncate max-w-[200px]" title="{{ $item->product_name }}">{{ $item->product_name }}</td>
+                            <td class="px-4 py-3 text-center font-bold text-purple-600">{{ $item->in_stock }}</td>
+                            <td class="px-4 py-3 text-center text-gray-600">{{ $item->days_idle }}</td>
+                            <td class="px-4 py-3 text-right text-gray-500">₱{{ number_format($item->unit_price, 2) }}</td>
+                            <td class="px-4 py-3 text-right font-bold text-gray-900">₱{{ number_format($item->capital_tied, 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5" class="px-4 py-6 text-center text-gray-500 italic">No non-moving products detected.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="p-4 border-t border-gray-100 bg-gray-50 flex justify-end">
+            <button onclick="closeDssModal('nonMovingModal')" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm focus:outline-none">Close Window</button>
         </div>
     </div>
 </div>

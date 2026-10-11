@@ -11,6 +11,31 @@ class InventoryRestockValidationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_product_masterlist_uses_pagination_instead_of_a_vertical_scrollbar(): void
+    {
+        $user = User::factory()->create(['role' => 'staff', 'is_approved' => true]);
+
+        foreach (range(1, 11) as $number) {
+            Product::create([
+                'sku' => "PAGE-{$number}",
+                'product_name' => "Pagination Product {$number}",
+                'category' => 'Pagination',
+                'unit_price' => 100,
+                'in_stock' => 10,
+                'reorder_point' => 2,
+                'status' => 'Available',
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('inventory.index'))
+            ->assertOk()
+            ->assertViewHas('products', fn ($products) => $products->perPage() === 10 && $products->lastPage() === 2)
+            ->assertSee('Page <span class="text-navy-900 font-bold" id="currentPageDisplay">1</span> of <span class="text-navy-900 font-bold" id="lastPageDisplay">2</span>', false)
+            ->assertDontSee('overflow-y-auto locked-table-scroll', false)
+            ->assertDontSee('height: 750px', false);
+    }
+
     public function test_restock_quantity_uses_a_user_friendly_integer_message(): void
     {
         $user = User::factory()->create([

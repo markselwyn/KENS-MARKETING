@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Notifications\StaffAccessGranted;
 use Spatie\Activitylog\Models\Activity;
 use Illuminate\Support\Facades\Auth;
 
@@ -112,11 +113,12 @@ class AdminController extends Controller
             $activityQuery->where('created_at', '>=', $from);
         }
 
-        // 5. Fetch the latest 50 activities that match the selected filters.
+        // 5. Keep the complete audit history accessible without loading it all
+        // into memory at once. Each page holds up to 100 matching activities.
         $systemLogs = $activityQuery
             ->orderBy('created_at', 'desc')
-            ->take(50)
-            ->get();
+            ->paginate(100)
+            ->withQueryString();
 
         $hasAuditFilters = collect($auditFilters)->contains(fn ($value) => $value !== '');
 
@@ -146,6 +148,8 @@ class AdminController extends Controller
         $user->is_approved = true;
         $user->revoked_at = null;
         $user->save();
+
+        $user->notify(new StaffAccessGranted());
 
         // Audit Trail
         activity()

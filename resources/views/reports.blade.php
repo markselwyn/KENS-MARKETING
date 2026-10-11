@@ -5,14 +5,6 @@
 
 @section('content')
 
-<style>
-    /* Custom Scrollbar for the locked table */
-    .locked-table-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-    .locked-table-scroll::-webkit-scrollbar-track { background: transparent; }
-    .locked-table-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-    .locked-table-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-</style>
-
 <div class="space-y-6">
 
     <!-- SUCCESS ALERT WITH "X" DISMISS BUTTON -->
@@ -51,7 +43,7 @@
                             <option value="" disabled selected>Choose report type...</option>
                             <option value="sales_summary">Sales & Revenue Summary</option>
                             <option value="inventory_audit">Inventory & Stock Audit</option>
-                            <option value="fast_slow">Fast/Slow Moving Products (DSS)</option>
+                            <option value="fast_slow">Fast/Slow/Non-Moving Products (DSS)</option>
                             <option value="profit_margin">Profit Margin Analysis</option>
                         </select>
                     </div>
@@ -164,14 +156,16 @@
     <div id="report-archive-container" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in delay-200">
         <div class="p-6 border-b border-gray-100 flex justify-between items-center">
             <h2 class="text-lg font-semibold text-gray-800">Report Archive</h2>
-            <div class="relative">
+            <form id="reportArchiveSearchForm" action="{{ route('reports') }}" method="GET" class="relative" onsubmit="event.preventDefault(); applyReportArchiveSearch();">
                 <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs"></i>
-                <input type="text" placeholder="Search archive..." class="pl-8 pr-4 py-1.5 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-48 sm:w-64 transition-all">
-            </div>
+                <input id="reportArchiveSearchInput" type="text" name="search" value="{{ request('search') }}" onkeyup="debounceReportArchiveSearch()" placeholder="Search name, type, or date..." aria-label="Search reports by name, type, or generated date" class="pl-8 pr-16 py-2.5 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-64 sm:w-80 transition-all" autocomplete="off">
+                <button type="button" id="reportArchiveClearBtn" onclick="clearReportArchiveSearch()" class="absolute right-10 top-1/2 -translate-y-1/2 text-gray-400 hover:text-red-500 p-1" style="{{ request('search') ? 'display:block;' : 'display:none;' }}" title="Clear search"><i class="fa-solid fa-xmark text-sm"></i></button>
+                <button type="button" onclick="applyReportArchiveSearch()" class="absolute right-1 top-1/2 -translate-y-1/2 bg-navy-900 hover:bg-navy-800 text-white px-3 py-1.5 rounded-md transition-colors" title="Search"><i class="fa-solid fa-arrow-right text-xs"></i></button>
+            </form>
         </div>
         
-        <!-- ULTIMATE CSS FIX: Exact locked height guarantees 0 layout shift. Inner scroll handles overflow -->
-        <div class="overflow-x-auto overflow-y-auto locked-table-scroll" style="height: 550px; overflow-anchor: none;">
+        <div id="report-archive-results">
+        <div class="overflow-x-auto" style="overflow-anchor: none;">
             <table class="w-full text-sm text-left text-gray-500 relative">
                 <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0 shadow-sm z-10 border-b border-gray-200">
                     <tr>
@@ -199,7 +193,7 @@
                                 @elseif($archive->report_type == 'inventory_audit')
                                     <span class="bg-orange-50 text-orange-700 px-2 py-1 rounded text-xs font-medium">Inventory Audit</span>
                                 @elseif($archive->report_type == 'fast_slow')
-                                    <span class="bg-yellow-50 text-yellow-700 px-2 py-1 rounded text-xs font-medium">Fast/Slow Moving</span>
+                                    <span class="bg-yellow-50 text-yellow-700 px-2 py-1 rounded text-xs font-medium">Fast/Slow/Non-Moving</span>
                                 @else
                                     <span class="bg-purple-50 text-purple-700 px-2 py-1 rounded text-xs font-medium">Profit Margin</span>
                                 @endif
@@ -231,14 +225,14 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-gray-500">No reports have been generated yet. Use the builder above to create one!</td>
+                            <td colspan="5" class="px-6 py-12 text-center text-gray-500">{{ request('search') ? 'No reports match your search.' : 'No reports have been generated yet. Use the builder above to create one!' }}</td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
         
-        <!-- Pagination sits securely below the locked table block -->
+        <!-- Pagination sits below the report table. -->
         <div class="border-t border-gray-100 bg-gray-50 rounded-b-2xl">
             @if(method_exists($archives, 'links'))
                 <div class="p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -250,6 +244,7 @@
                     </div>
                 </div>
             @endif
+        </div>
         </div>
     </div>
 </div>
@@ -330,10 +325,34 @@
     
     let currentFetchId = 0; 
     let currentAbortController = null;
+    let reportSearchTimer;
+
+    function debounceReportArchiveSearch() {
+        clearTimeout(reportSearchTimer);
+        const input = document.getElementById('reportArchiveSearchInput');
+        const clearButton = document.getElementById('reportArchiveClearBtn');
+        if (clearButton) clearButton.style.display = input.value.trim() ? 'block' : 'none';
+        reportSearchTimer = setTimeout(applyReportArchiveSearch, 500);
+    }
+
+    function applyReportArchiveSearch() {
+        const input = document.getElementById('reportArchiveSearchInput');
+        const url = new URL('{{ route('reports') }}');
+        if (input.value.trim()) url.searchParams.set('search', input.value.trim());
+        performAjaxFetch(url.toString());
+    }
+
+    function clearReportArchiveSearch() {
+        const input = document.getElementById('reportArchiveSearchInput');
+        input.value = '';
+        input.focus();
+        applyReportArchiveSearch();
+    }
 
     function performAjaxFetch(url) {
         const tableContainer = document.getElementById('report-archive-container');
-        if(!tableContainer) return;
+        const resultsContainer = document.getElementById('report-archive-results');
+        if (!tableContainer || !resultsContainer) return;
         
         const fetchId = ++currentFetchId;
         
@@ -342,10 +361,9 @@
         }
         currentAbortController = new AbortController();
         
-        // Disable pointer events to cleanly prevent race-condition double clicks
-        tableContainer.style.pointerEvents = 'none'; 
-        tableContainer.style.opacity = '0.5';
-        tableContainer.style.transition = 'opacity 0.2s ease-in-out';
+        resultsContainer.style.pointerEvents = 'none';
+        resultsContainer.style.opacity = '0.5';
+        resultsContainer.style.transition = 'opacity 0.2s ease-in-out';
         
         fetch(url, { signal: currentAbortController.signal })
             .then(response => response.text())
@@ -355,17 +373,21 @@
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(html, 'text/html');
                 
-                // Swap purely the inner HTML
-                tableContainer.innerHTML = doc.getElementById('report-archive-container').innerHTML;
+                const newResults = doc.getElementById('report-archive-results');
+                if (!newResults) throw new Error('Report archive results were not found.');
+
+                // Replace only the table and pagination. The search input stays
+                // mounted so focus and uninterrupted typing are preserved.
+                resultsContainer.innerHTML = newResults.innerHTML;
                 
-                // Re-enable clicks and restore opacity
-                tableContainer.style.pointerEvents = 'auto'; 
-                tableContainer.style.opacity = '1';
+                resultsContainer.style.pointerEvents = 'auto';
+                resultsContainer.style.opacity = '1';
                 
                 window.history.pushState({}, '', url);
             })
             .catch(error => {
-                tableContainer.style.pointerEvents = 'auto'; 
+                resultsContainer.style.pointerEvents = 'auto';
+                resultsContainer.style.opacity = '1';
                 if (error.name !== 'AbortError') {
                     window.location.href = url; 
                 }

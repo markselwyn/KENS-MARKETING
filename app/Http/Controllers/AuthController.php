@@ -12,6 +12,7 @@ use Illuminate\Auth\Events\PasswordReset; // <-- ADDED FOR EMAIL RESET
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Models\User;
+use App\Notifications\StaffRegistrationReceived;
 use App\Support\SystemAudit;
 
 class AuthController extends Controller
@@ -158,6 +159,9 @@ class AuthController extends Controller
             ['account_state' => 'pending'],
             $user
         );
+
+        // Confirm that the request was received and explain the approval step.
+        $user->notify(new StaffRegistrationReceived());
 
         // 4. Redirect to login with a clear notification
         return redirect()->route('login')->with('success', 'Account created! Please wait for Admin confirmation to access the system.');

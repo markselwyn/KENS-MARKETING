@@ -14,6 +14,65 @@ class ReportsQuarterTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_report_archive_uses_pagination_instead_of_a_vertical_scrollbar(): void
+    {
+        $admin = $this->admin();
+
+        foreach (range(1, 11) as $number) {
+            Report::create([
+                'report_name' => "Pagination Report {$number}",
+                'report_type' => 'sales_summary',
+                'timeframe' => 'this_month',
+                'format' => 'pdf',
+                'prepared_by' => $admin->name,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('reports'))
+            ->assertOk()
+            ->assertViewHas('archives', fn ($archives) => $archives->perPage() === 10 && $archives->lastPage() === 2)
+            ->assertSee('Page <span class="text-navy-900 font-bold">1</span> of <span class="text-navy-900 font-bold">2</span>', false)
+            ->assertDontSee('overflow-y-auto locked-table-scroll', false)
+            ->assertDontSee('height: 550px', false);
+    }
+
+    public function test_report_archive_searches_name_type_and_generated_date(): void
+    {
+        $admin = $this->admin();
+        $matching = Report::create([
+            'report_name' => 'August Executive Sales',
+            'report_type' => 'sales_summary',
+            'format' => 'pdf',
+            'prepared_by' => $admin->name,
+            'created_at' => '2026-08-12 10:00:00',
+            'updated_at' => '2026-08-12 10:00:00',
+        ]);
+        Report::create([
+            'report_name' => 'September Stock Review',
+            'report_type' => 'inventory_audit',
+            'format' => 'pdf',
+            'prepared_by' => $admin->name,
+            'created_at' => '2026-09-01 10:00:00',
+            'updated_at' => '2026-09-01 10:00:00',
+        ]);
+
+        foreach (['August Executive', 'Sales Summary', 'Aug 12, 2026', '2026-08-12', 'August 2026'] as $search) {
+            $this->actingAs($admin)
+                ->get(route('reports', ['search' => $search]))
+                ->assertOk()
+                ->assertViewHas('archives', fn ($archives) => $archives->total() === 1 && $archives->first()->is($matching));
+        }
+
+        $this->actingAs($admin)
+            ->get(route('reports'))
+            ->assertOk()
+            ->assertSee('Search name, type, or date...')
+            ->assertSee('id="report-archive-results"', false)
+            ->assertSee("resultsContainer.innerHTML = newResults.innerHTML", false)
+            ->assertDontSee("tableContainer.innerHTML = doc.getElementById('report-archive-container').innerHTML", false);
+    }
+
     public function test_only_reached_quarters_are_available_and_store_exact_boundaries(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-08-17 10:00:00'));
@@ -97,6 +156,55 @@ class ReportsQuarterTest extends TestCase
         $inventoryData = $this->actingAs($admin)->get(route('reports.view', $inventoryReport))->viewData('data');
         $this->assertTrue($inventoryData->contains($product));
         $this->assertTrue($inventoryData->contains($unusedProduct));
+    }
+
+    public function test_movement_report_uses_the_dss_non_moving_rule(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-08-17 10:00:00'));
+        $admin = $this->admin();
+        $nonMovingProduct = $this->product('MOVE-001', 'Non-Moving Product');
+        $slowMovingProduct = $this->product('MOVE-002', 'Slow-Moving Product');
+        $neverSoldProduct = $this->product('MOVE-003', 'Never-Sold Product');
+
+        $neverSoldProduct->timestamps = false;
+        $neverSoldProduct->created_at = Carbon::parse('2026-01-01 10:00:00');
+        $neverSoldProduct->updated_at = Carbon::parse('2026-01-01 10:00:00');
+        $neverSoldProduct->save();
+
+        Sale::create([
+            'product_id' => $nonMovingProduct->id,
+            'customer_name' => 'Old Customer',
+            'quantity_sold' => 1,
+            'total_amount' => 50,
+            'created_at' => Carbon::parse('2026-05-01 10:00:00'),
+            'updated_at' => Carbon::parse('2026-05-01 10:00:00'),
+        ]);
+        Sale::create([
+            'product_id' => $slowMovingProduct->id,
+            'customer_name' => 'Recent Customer',
+            'quantity_sold' => 1,
+            'total_amount' => 50,
+            'created_at' => Carbon::parse('2026-07-01 10:00:00'),
+            'updated_at' => Carbon::parse('2026-07-01 10:00:00'),
+        ]);
+
+        $report = $this->report('fast_slow', 'this_month', '2026-08-01', '2026-08-31');
+        $response = $this->actingAs($admin)->get(route('reports.view', $report));
+        $movementData = $response->viewData('data');
+
+        $this->assertSame('Non-Moving', $movementData->firstWhere('product_name', 'Non-Moving Product')->movement_status);
+        $this->assertSame('Non-Moving', $movementData->firstWhere('product_name', 'Never-Sold Product')->movement_status);
+        $this->assertSame('Slow Moving', $movementData->firstWhere('product_name', 'Slow-Moving Product')->movement_status);
+        $response->assertSee('Non-Moving');
+
+        $this->actingAs($admin)
+            ->get(route('reports'))
+            ->assertSee('Fast/Slow/Non-Moving Products (DSS)');
+
+        $download = $this->actingAs($admin)->get(route('reports.download', $report));
+        $this->assertStringContainsString('Non-Moving', $download->streamedContent());
+
+        Carbon::setTestNow();
     }
 
     private function admin(): User

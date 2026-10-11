@@ -4,62 +4,112 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Forgot Password - Ken's Marketing DSS</title>
+    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-gray-50 font-sans antialiased text-gray-800 min-h-screen flex items-center justify-center py-10">
+<body class="bg-gradient-to-br from-pink-50 via-slate-50 to-blue-100 font-sans antialiased text-gray-800 min-h-screen flex items-center justify-center p-4">
 
-    <div class="w-full max-w-md p-6">
-        <div class="text-center mb-8">
-            <h1 class="text-2xl font-bold text-gray-900">Ken's Marketing</h1>
-            <p class="text-sm text-gray-500 mt-1">Account Recovery</p>
-        </div>
-
-        <div class="bg-white rounded-2xl shadow-xl border border-gray-100 p-8">
-            <h2 class="text-xl font-semibold text-gray-800 mb-2">Forgot your password?</h2>
-            <p class="text-sm text-gray-500 mb-6">No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.</p>
-
-            <form action="{{ route('password.email') }}" method="POST" class="space-y-4">
-                @csrf
-                
-                <!-- Error Alert -->
-                @if ($errors->any())
-                    <div class="p-3 mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2">
-                        <i class="fa-solid fa-circle-exclamation"></i>
-                        <span>{{ $errors->first() }}</span>
+    <!-- Main Split-Screen Container -->
+    <div class="flex flex-col md:flex-row w-full max-w-4xl bg-white rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.5)] overflow-hidden min-h-[550px] animate-fade-in">
+        
+        <!-- ========================================== -->
+        <!-- LEFT PANEL: Branding & Glassmorphism       -->
+        <!-- ========================================== -->
+        <div class="md:w-5/12 bg-gradient-to-br from-navy-900 via-blue-900 to-blue-800 relative p-10 text-white flex flex-col justify-between overflow-hidden">
+            
+            <!-- Soft Lighting / Ambient Blob Effects -->
+            <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none"></div>
+            <div class="absolute bottom-0 left-0 w-48 h-48 bg-blue-400/20 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none"></div>
+            <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-full h-1/2 bg-indigo-500/10 blur-3xl pointer-events-none"></div>
+            
+            <div class="relative z-10">
+                <!-- Premium Glassmorphism Logo Container -->
+                <div class="flex items-center gap-3 mb-12">
+                    <div class="p-1.5 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl shadow-2xl">
+                        <img src="{{ asset('images/logo.png') }}" alt="Ken's Marketing Logo" class="h-10 w-10 object-contain rounded-lg">
                     </div>
-                @endif
-
-                <!-- Success Alert -->
-                @if (session('status'))
-                    <div class="p-3 mb-4 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg flex items-start gap-2">
-                        <i class="fa-solid fa-circle-check mt-0.5"></i>
-                        <span>{{ session('status') }}</span>
-                    </div>
-                @endif
-
-                <!-- Email Field -->
-                <div>
-                    <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <i class="fa-regular fa-envelope text-gray-400"></i>
-                        </div>
-                        <input type="email" id="email" name="email" value="{{ old('email') }}" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-navy-700 focus:bg-white transition-colors" placeholder="your@email.com" required autofocus>
-                    </div>
+                    <span class="text-lg font-bold tracking-wide text-white drop-shadow-md">Ken's Marketing</span>
                 </div>
 
-                <button type="submit" class="w-full flex justify-center items-center gap-2 py-2.5 px-4 mt-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-navy-900 hover:bg-navy-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-navy-900 transition-colors">
-                    Email Password Reset Link
-                    <i class="fa-solid fa-paper-plane text-xs"></i>
-                </button>
-            </form>
+                <h1 class="text-4xl md:text-5xl font-bold leading-tight mb-4 mt-8 drop-shadow-sm">
+                    Account<br>Recovery
+                </h1>
+                <p class="text-blue-100 text-sm leading-relaxed max-w-xs font-light">
+                    Securely regain access to the Decision Support System.
+                </p>
+            </div>
+            
+            <!-- Decorative minimal line element -->
+            <div class="relative z-10 mt-12 hidden md:block">
+                <div class="w-12 h-1 bg-white/30 rounded-full"></div>
+            </div>
         </div>
 
-        <p class="text-center text-sm text-gray-600 mt-6 font-medium">
-            Remember your password? <a href="{{ route('login') }}" class="text-navy-700 hover:text-navy-900 hover:underline">Back to login</a>
-        </p>
+        <!-- ========================================== -->
+        <!-- RIGHT PANEL: Unaltered Form Logic          -->
+        <!-- ========================================== -->
+        <div class="md:w-7/12 p-8 md:p-12 flex flex-col justify-center bg-white relative">
+            <div class="max-w-md w-full mx-auto">
+                
+                <h2 class="text-xl font-semibold text-gray-800 mb-2">Forgot your password?</h2>
+                <p class="text-sm text-gray-500 mb-6 font-light leading-relaxed">
+                    No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.
+                </p>
+
+                <!-- The Exact Same Form Logic -->
+                <form action="{{ route('password.email') }}" method="POST" class="space-y-5">
+                    @csrf
+                    
+                    <!-- Global Error Alert Box -->
+                    @if ($errors->any())
+                        <div class="p-3 mb-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 animate-pulse">
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                            <span>{{ $errors->first() }}</span>
+                        </div>
+                    @endif
+
+                    <!-- Global Success Alert Box -->
+                    @if (session('status'))
+                        <div class="p-3 mb-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-lg flex items-start gap-2">
+                            <i class="fa-solid fa-circle-check mt-0.5"></i>
+                            <span>{{ session('status') }}</span>
+                        </div>
+                    @endif
+                    
+                    <!-- Email Field -->
+                    <div>
+                        <label for="email" class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">Email Address</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                <i class="fa-regular fa-envelope text-gray-400"></i>
+                            </div>
+                            <input type="email" id="email" name="email" 
+                                value="{{ old('email') }}" 
+                                class="w-full pl-10 pr-4 py-3 bg-gray-50 border {{ $errors->has('email') ? 'border-red-400 focus:ring-red-500' : 'border-gray-200 focus:ring-navy-700' }} rounded-xl text-sm focus:outline-none focus:ring-2 focus:bg-white transition-all shadow-sm" 
+                                placeholder="your@email.com" required autofocus>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 py-3 px-4 bg-navy-900 hover:bg-navy-800 text-white rounded-xl shadow-md hover:shadow-lg text-sm font-semibold transition-all mt-6">
+                        Email Password Reset Link
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                    </button>
+                </form>
+
+                <!-- Back to Login Link Restyled to match the reference Light Button -->
+                <div class="mt-8 pt-6 border-t border-gray-100 text-center">
+                    <p class="text-xs text-gray-500 mb-3">Remember your password?</p>
+                    <a href="{{ route('login') }}" class="block w-full text-center py-3 px-4 border border-gray-200 hover:bg-gray-50 text-gray-700 font-semibold rounded-xl text-sm transition-all shadow-sm">
+                        Back to login
+                    </a>
+                </div>
+
+            </div>
+        </div>
     </div>
 </body>
 </html>

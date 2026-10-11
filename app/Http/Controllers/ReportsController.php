@@ -13,7 +13,7 @@ use App\Support\SystemAudit;
 
 class ReportsController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $labels = [];
         $revenueData = [];
@@ -71,10 +71,94 @@ class ReportsController extends Controller
             $revenueGrowth = (($thisMonthSales - $lastMonthSales) / $lastMonthSales) * 100;
         }
 
-        // OPTIMIZATION APPLIED HERE: Paginate the report archive to show 10 per page
-        $archives = Report::orderBy('created_at', 'desc')->paginate(10);
+        // Unified archive search by name, type, generated date, or month.
+        $archiveQuery = Report::query();
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $normalizedType = strtolower(preg_replace('/[^a-z0-9]+/i', '_', $search));
+            $normalizedType = trim($normalizedType, '_');
+            $typeAlias = match ($normalizedType) {
+                'fast_slow', 'fast_slow_moving', 'non_moving', 'non_moving_products',
+                'fast_slow_non_moving', 'fast_slow_non_moving_products' => 'fast_slow',
+                default => $normalizedType,
+            };
+            $searchDates = $this->archiveSearchDates($search);
+            $searchMonth = $this->archiveSearchMonth($search);
+
+            $archiveQuery->where(function ($query) use ($search, $typeAlias, $searchDates, $searchMonth) {
+                $query->where('report_name', 'like', "%{$search}%")
+                    ->orWhere('report_type', 'like', "%{$search}%")
+                    ->orWhere('report_type', 'like', "%{$typeAlias}%");
+
+                foreach ($searchDates as $searchDate) {
+                    $query->orWhereDate('created_at', $searchDate);
+                }
+
+                if ($searchMonth !== null) {
+                    $query->orWhere(function ($monthQuery) use ($searchMonth) {
+                        $monthQuery->whereMonth('created_at', $searchMonth['month']);
+
+                        if ($searchMonth['year'] !== null) {
+                            $monthQuery->whereYear('created_at', $searchMonth['year']);
+                        }
+                    });
+                }
+            });
+        }
+
+        $archives = $archiveQuery
+            ->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
         
         return view('reports', compact('labels', 'revenueData', 'profitData', 'archives', 'stagnantProduct', 'thisMonthSales', 'revenueGrowth'));
+    }
+
+    private function archiveSearchDates(string $search): array
+    {
+        $formats = ['Y-m-d', 'm/d/Y', 'd/m/Y', 'm-d-Y', 'd-m-Y', 'M d, Y', 'F d, Y', 'M d', 'F d'];
+        $dates = [];
+
+        foreach ($formats as $format) {
+            try {
+                $date = Carbon::createFromFormat('!'.$format, $search);
+
+                if ($date !== false && strcasecmp($date->format($format), $search) === 0) {
+                    if (!str_contains($format, 'Y')) {
+                        $date->year(now()->year);
+                    }
+
+                    $dates[] = $date->toDateString();
+                }
+            } catch (\Throwable) {
+                // Continue checking supported formats.
+            }
+        }
+
+        return array_values(array_unique($dates));
+    }
+
+    /** @return array{month: int, year: int|null}|null */
+    private function archiveSearchMonth(string $search): ?array
+    {
+        if (!preg_match('/^([a-z]+)(?:\s+(\d{4}))?$/i', $search, $matches)) {
+            return null;
+        }
+
+        foreach (['M', 'F'] as $format) {
+            try {
+                $month = Carbon::createFromFormat('!'.$format, $matches[1]);
+
+                if ($month !== false && strcasecmp($month->format($format), $matches[1]) === 0) {
+                    return ['month' => $month->month, 'year' => isset($matches[2]) ? (int) $matches[2] : null];
+                }
+            } catch (\Throwable) {
+                // Try the other month-name format.
+            }
+        }
+
+        return null;
     }
 
     public function generate(Request $request)
@@ -93,7 +177,7 @@ class ReportsController extends Controller
         $typeNames = [
             'sales_summary' => 'Sales & Revenue Summary',
             'inventory_audit' => 'Inventory & Stock Audit',
-            'fast_slow' => 'Fast/Slow Moving Products',
+            'fast_slow' => 'Fast/Slow/Non-Moving Products',
             'profit_margin' => 'Profit Margin Analysis'
         ];
 
@@ -163,21 +247,62 @@ class ReportsController extends Controller
             return ['type' => 'inventory_audit', 'data' => $data];
         }
 
-        // 3. FAST/SLOW REPORT (Uses LEFT JOIN to show items with 0 sales)
+        // 3. FAST/SLOW/NON-MOVING REPORT
         if ($type == 'fast_slow') {
+            $lastSales = DB::table('sales')
+                ->select('product_id', DB::raw('MAX(created_at) as last_sold_at'))
+                ->groupBy('product_id');
+
             $data = DB::table('products')
                 ->leftJoin('sales', function($join) use ($start, $end) {
                     $join->on('products.id', '=', 'sales.product_id')
                          ->whereBetween('sales.created_at', [$start, $end]);
                 })
+                ->leftJoinSub($lastSales, 'last_sales', function ($join) {
+                    $join->on('products.id', '=', 'last_sales.product_id');
+                })
                 ->select(
                     'products.product_name',
+                    'products.in_stock',
+                    'products.created_at as product_created_at',
+                    'products.promo_applied_at',
+                    'last_sales.last_sold_at',
                     DB::raw('COALESCE(SUM(sales.quantity_sold), 0) as total_qty'),
                     DB::raw('COALESCE(SUM(sales.total_amount), 0) as total_revenue')
                 )
-                ->groupBy('products.id', 'products.product_name')
+                ->groupBy(
+                    'products.id',
+                    'products.product_name',
+                    'products.in_stock',
+                    'products.created_at',
+                    'products.promo_applied_at',
+                    'last_sales.last_sold_at'
+                )
                 ->orderBy('total_qty', 'desc')
-                ->get();
+                ->get()
+                ->values()
+                ->each(function ($item, $index) {
+                    $inactiveSince = $item->last_sold_at ?: $item->product_created_at;
+                    $item->days_idle = $inactiveSince
+                        ? (int) abs(now()->diffInDays(Carbon::parse($inactiveSince)))
+                        : 0;
+
+                    $promoGracePeriodPassed = !$item->promo_applied_at
+                        || Carbon::parse($item->promo_applied_at)->lt(now()->subDays(14));
+
+                    // Keep this identical to DSS Insights: an in-stock product is
+                    // non-moving after more than 90 days without a sale. Products
+                    // that never sold are measured from the date they were added.
+                    if ($item->in_stock > 0 && $promoGracePeriodPassed && $item->days_idle > 90) {
+                        $item->movement_status = 'Non-Moving';
+                    } elseif ($index < 3 && $item->total_qty > 0) {
+                        $item->movement_status = 'Fast Moving';
+                    } elseif ($item->total_qty == 0) {
+                        $item->movement_status = 'Slow Moving';
+                    } else {
+                        $item->movement_status = 'Average';
+                    }
+                });
             return ['type' => 'fast_slow', 'data' => $data];
         }
 
@@ -293,19 +418,10 @@ class ReportsController extends Controller
                     fputcsv($file, [$item->sku, $item->product_name, $item->category, $item->unit_price, $item->in_stock]);
                 }
             } elseif ($type == 'fast_slow') {
-                // UPDATED: Added the DSS Status column to match the PDF
                 fputcsv($file, ['Rank', 'Product Name', 'Total Qty Sold', 'Gross Revenue (PHP)', 'DSS Status']);
                 $rank = 1;
                 foreach ($data as $item) {
-                    // DSS Logic identical to the PDF view
-                    if ($rank <= 3 && $item->total_qty > 0) {
-                        $status = 'Fast Moving';
-                    } elseif ($item->total_qty == 0) {
-                        $status = 'Dead Stock / Slow';
-                    } else {
-                        $status = 'Average';
-                    }
-                    fputcsv($file, ["#".$rank, $item->product_name, $item->total_qty, $item->total_revenue, $status]);
+                    fputcsv($file, ["#".$rank, $item->product_name, $item->total_qty, $item->total_revenue, $item->movement_status]);
                     $rank++;
                 }
             } elseif ($type == 'profit_margin') {

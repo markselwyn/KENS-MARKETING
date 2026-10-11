@@ -14,7 +14,7 @@ class DssInsightsController extends Controller
     {
         try {
             // ==========================================
-            // 1. DSS ALGORITHM: FAST-SELLING PRODUCTS
+            // 1. DSS ALGORITHM: FAST-SELLING PRODUCTS (UNCHANGED)
             // ==========================================
             $allFastMovers = DB::table('products')
                 ->join('sales', 'products.id', '=', 'sales.product_id')
@@ -23,54 +23,96 @@ class DssInsightsController extends Controller
                 ->groupBy('products.id', 'products.product_name', 'products.in_stock')
                 ->orderBy('total_sold', 'desc')
                 ->get(); // FETCH THE ENTIRE LIST
-            
+
             // Extract just the #1 item for the main card display
             $fastMover = $allFastMovers->first();
 
             // ==========================================
-            // 2. DSS ALGORITHM: STAGNANT CAPITAL (UPGRADED TO ELOQUENT)
+            // 2. DSS ALGORITHM: SLOW-MOVING & NON-MOVING
             // ==========================================
-            // Step A: Get IDs of products that HAVE sold in the last 45 days
-            $recentlySoldProductIds = DB::table('sales')
-                ->where('created_at', '>=', now()->subDays(45))
-                ->pluck('product_id');
+            // Thresholds (change these if needed)
+            $slowAfterDays = 30;  // no sale for 30+ days -> slow-moving
+            $nonMovingDays = 90;  // no sale for MORE than 90 days (3 months) -> non-moving
 
-            // Step B: Find stagnant products (Not in the sold list, > 0 stock, and grace period passed)
-            $allStagnantProducts = Product::where('in_stock', '>', 0)
-                ->whereNotIn('id', $recentlySoldProductIds)
+            // Step A: last sale date per product (all time)
+            $lastSoldDates = DB::table('sales')
+                ->select('product_id', DB::raw('MAX(created_at) as last_sold_at'))
+                ->groupBy('product_id')
+                ->pluck('last_sold_at', 'product_id');
+
+            // Step B: units sold per product in the last 90 days
+            $sold90Days = DB::table('sales')
+                ->where('created_at', '>=', now()->subDays($nonMovingDays))
+                ->select('product_id', DB::raw('SUM(quantity_sold) as qty'))
+                ->groupBy('product_id')
+                ->pluck('qty', 'product_id');
+
+            // Step C: every in-stock product (keeps your 14-day promo grace period),
+            // then attach the computed fields to each one
+            $candidates = Product::where('in_stock', '>', 0)
                 ->where(function ($query) {
-                    // NEW: THE 14-DAY GRACE PERIOD FILTER
+                    // 14-DAY GRACE PERIOD FILTER (after a markdown is applied)
                     $query->whereNull('promo_applied_at')
                           ->orWhere('promo_applied_at', '<', now()->subDays(14));
                 })
-                ->orderByRaw('(in_stock * unit_price) DESC') 
-                ->get(); 
-            
-            // Extract just the #1 item for the main card display
-            $stagnantProduct = $allStagnantProducts->first();
+                ->get()
+                ->map(function ($product) use ($lastSoldDates, $sold90Days) {
+                    $lastSold = $lastSoldDates[$product->id] ?? null;
+
+                    // Days without a sale. If it never sold, count from when the product was added.
+                    $since = $lastSold ?: $product->created_at;
+
+                    $product->last_sold_at = $lastSold;
+                    $product->days_idle    = $since ? (int) abs(now()->diffInDays($since)) : 0;
+                    $product->sold_90d     = (int) ($sold90Days[$product->id] ?? 0);
+                    $product->capital_tied = $product->in_stock * $product->unit_price;
+
+                    return $product;
+                });
+
+            // NON-MOVING: no sales for more than 3 months
+            $allNonMovingProducts = $candidates
+                ->filter(fn ($p) => $p->days_idle > $nonMovingDays)
+                ->sortByDesc('capital_tied')
+                ->values();
+
+            // SLOW-MOVING: no sale for 30 to 90 days (recent sellers are excluded)
+            $allStagnantProducts = $candidates
+                ->filter(fn ($p) => $p->days_idle >= $slowAfterDays
+                    && $p->days_idle <= $nonMovingDays)
+                ->sortByDesc('capital_tied')
+                ->values();
+
+            // Card display items (#1 by capital tied up)
+            $stagnantProduct  = $allStagnantProducts->first();   // slow-moving card
+            $nonMovingProduct = $allNonMovingProducts->first();  // NEW non-moving card
+
+            // Totals for the cards
+            $slowMovingCapital = $allStagnantProducts->sum('capital_tied');
+            $nonMovingCapital  = $allNonMovingProducts->sum('capital_tied');
 
             // ==========================================
-            // 3. DSS ALGORITHM: CRITICAL RESTOCK
+            // 3. DSS ALGORITHM: CRITICAL RESTOCK (UNCHANGED)
             // ==========================================
             $allCriticalRestocks = Product::whereColumn('in_stock', '<=', 'reorder_point')
                 ->orderBy('in_stock', 'asc')
                 ->get(); // FETCH THE ENTIRE LIST
-            
+
             // Extract just the #1 item for the main card display
             $criticalRestock = $allCriticalRestocks->first();
 
             // ==========================================
-            // 4. DSS ENGINE: "WHAT-IF" SIMULATOR DATA
+            // 4. DSS ENGINE: "WHAT-IF" SIMULATOR DATA (UNCHANGED)
             // ==========================================
             $simulatorProducts = Product::where('status', '!=', 'Out of Stock')
                 ->orderBy('product_name', 'asc')
                 ->get();
 
-            // Pass both the single items (for cards) AND the full lists (for modals) to the view
             return view('dss-insights', compact(
-                'fastMover', 'allFastMovers', 
-                'stagnantProduct', 'allStagnantProducts', 
-                'criticalRestock', 'allCriticalRestocks', 
+                'fastMover', 'allFastMovers',
+                'stagnantProduct', 'allStagnantProducts', 'slowMovingCapital',
+                'nonMovingProduct', 'allNonMovingProducts', 'nonMovingCapital',
+                'criticalRestock', 'allCriticalRestocks',
                 'simulatorProducts'
             ));
 
@@ -80,26 +122,32 @@ class DssInsightsController extends Controller
             // ==========================================
             $fastMover = null;
             $allFastMovers = collect();
-            
+
             $stagnantProduct = null;
             $allStagnantProducts = collect();
-            
+            $slowMovingCapital = 0;
+
+            $nonMovingProduct = null;
+            $allNonMovingProducts = collect();
+            $nonMovingCapital = 0;
+
             $criticalRestock = null;
             $allCriticalRestocks = collect();
-            
-            $simulatorProducts = collect(); 
+
+            $simulatorProducts = collect();
 
             return view('dss-insights', compact(
-                'fastMover', 'allFastMovers', 
-                'stagnantProduct', 'allStagnantProducts', 
-                'criticalRestock', 'allCriticalRestocks', 
+                'fastMover', 'allFastMovers',
+                'stagnantProduct', 'allStagnantProducts', 'slowMovingCapital',
+                'nonMovingProduct', 'allNonMovingProducts', 'nonMovingCapital',
+                'criticalRestock', 'allCriticalRestocks',
                 'simulatorProducts'
             ));
         }
     }
 
     // ==========================================
-    // 5. APPLY WHAT-IF SIMULATOR DISCOUNT TO DB
+    // 5. APPLY WHAT-IF SIMULATOR DISCOUNT TO DB (UNCHANGED)
     // ==========================================
     public function applyDiscount(Request $request)
     {
@@ -111,7 +159,7 @@ class DssInsightsController extends Controller
 
         $product = Product::findOrFail($request->product_id);
         $oldPrice = $product->unit_price;
-        
+
         // Permanent database update + Start the 14-day Grace Period
         // Using explicit property assignment to bypass mass assignment constraints
         $product->unit_price = $request->new_price;

@@ -152,6 +152,46 @@ class SystemActivityAuditTest extends TestCase
             ->assertDontSee('Updated archived inventory item.');
     }
 
+    public function test_security_hub_seven_day_filter_and_expanded_paginated_history(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_approved' => true,
+        ]);
+
+        Activity::insert(collect(range(1, 105))->map(fn ($number) => [
+            'log_name' => 'system',
+            'description' => "Recent audit action {$number}.",
+            'causer_type' => User::class,
+            'causer_id' => $admin->id,
+            'properties' => json_encode(['module' => 'Account', 'actor_role' => 'admin']),
+            'created_at' => now()->addSeconds($number),
+            'updated_at' => now()->addSeconds($number),
+        ])->all());
+
+        $oldActivity = activity('system')
+            ->causedBy($admin)
+            ->withProperties(['module' => 'Account', 'actor_role' => 'admin'])
+            ->log('Activity older than seven days.');
+        $oldActivity->forceFill(['created_at' => now()->subDays(8)])->save();
+
+        $response = $this->actingAs($admin)
+            ->get(route('admin.security', ['period' => '7_days']));
+
+        $response->assertOk()
+            ->assertSee('Last 7 days')
+            ->assertSee('105 Matching Actions')
+            ->assertSee('Recent audit action 105.')
+            ->assertDontSee('Activity older than seven days.')
+            ->assertDontSee('aria-label="Pagination Navigation"', false);
+
+        $this->actingAs($admin)
+            ->get(route('admin.security', ['period' => '7_days', 'page' => 2]))
+            ->assertOk()
+            ->assertSee('Recent audit action 1.')
+            ->assertDontSee('Activity older than seven days.');
+    }
+
     public function test_security_hub_filters_submit_automatically_without_an_apply_button(): void
     {
         $admin = User::factory()->create([

@@ -55,7 +55,7 @@
                 </tbody>
             </table>
 
-        <!-- 2. FAST/SLOW MOVING TABLE (WITH DSS STATUS) -->
+        <!-- 2. FAST/SLOW/NON-MOVING TABLE (WITH DSS STATUS) -->
         @elseif($type == 'fast_slow')
             <table class="w-full text-sm text-left border-collapse border border-gray-400">
                 <thead>
@@ -69,17 +69,18 @@
                 </thead>
                 <tbody>
                     @forelse($data as $index => $item)
-                        <!-- Highlights the row slightly red if it's dead stock -->
-                        <tr class="{{ $item->total_qty == 0 ? 'bg-red-50' : '' }}">
+                        <tr class="{{ $item->movement_status === 'Non-Moving' ? 'bg-red-50' : '' }}">
                             <td class="border border-gray-400 px-3 py-2 text-center font-bold">#{{ $index + 1 }}</td>
                             <td class="border border-gray-400 px-3 py-2">{{ $item->product_name }}</td>
-                            <td class="border border-gray-400 px-3 py-2 text-center font-bold {{ $item->total_qty == 0 ? 'text-red-600' : '' }}">{{ $item->total_qty }}</td>
+                            <td class="border border-gray-400 px-3 py-2 text-center font-bold {{ $item->movement_status === 'Non-Moving' ? 'text-red-600' : '' }}">{{ $item->total_qty }}</td>
                             <td class="border border-gray-400 px-3 py-2 text-right">₱{{ number_format($item->total_revenue, 2) }}</td>
                             <td class="border border-gray-400 px-3 py-2 text-center font-semibold">
-                                @if($index < 3 && $item->total_qty > 0)
+                                @if($item->movement_status === 'Fast Moving')
                                     <span class="text-green-600">Fast Moving</span>
-                                @elseif($item->total_qty == 0)
-                                    <span class="text-red-600">Dead Stock / Slow</span>
+                                @elseif($item->movement_status === 'Non-Moving')
+                                    <span class="text-red-600">Non-Moving</span>
+                                @elseif($item->movement_status === 'Slow Moving')
+                                    <span class="text-orange-600">Slow Moving</span>
                                 @else
                                     <span class="text-yellow-600">Average</span>
                                 @endif
