@@ -144,7 +144,17 @@
                                     {{ $insight1Badge }}
                                 </span>
                             </h4>
-                            <p class="text-xs text-gray-300 mt-1 print:text-gray-600 leading-relaxed">{!! $insight1Text !!}</p>
+                            <p class="text-xs text-gray-300 mt-1 print:text-gray-600 leading-relaxed">
+                                @if($criticalItem)
+                                    @if($criticalItem->in_stock == 0)
+                                        <strong>{{ $criticalItem->product_name }}</strong> is currently <strong>Out of Stock</strong>. Restocking required.
+                                    @else
+                                        <strong>{{ $criticalItem->product_name }}</strong> has <strong>Limited Stock</strong> ({{ $criticalItem->in_stock }} remaining). Projected to stock out soon based on reorder point ({{ $criticalItem->reorder_point }}).
+                                    @endif
+                                @else
+                                    All products are currently <strong>Available</strong> and above their reorder points. No immediate replenishment risks detected.
+                                @endif
+                            </p>
                             <button onclick="window.location.href='{{ $insight1Link }}'" class="mt-3 text-xs w-full bg-white text-navy-900 font-bold px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors shadow-sm no-print">
                                 {{ $insight1Btn }}
                             </button>
@@ -163,7 +173,13 @@
                                 {{ $insight2Title }}
                                 <span class="bg-yellow-500 text-navy-900 text-[9px] px-1.5 py-0.5 rounded uppercase tracking-wider font-bold">Calculated</span>
                             </h4>
-                            <p class="text-xs text-gray-300 mt-1 print:text-gray-600 leading-relaxed">{!! $insight2Text !!}</p>
+                            <p class="text-xs text-gray-300 mt-1 print:text-gray-600 leading-relaxed">
+                                @if($topCategory && $grossRevenue > 0)
+                                    <strong>{{ $topCategory->category }}</strong> category accounts for <strong>{{ $insight2Percentage }}%</strong> of total gross revenue (₱{{ $insight2Amount }}). Prioritize marketing and display space for this category.
+                                @else
+                                    Insufficient sales history to compute category trends. Record additional transactions in the Sales Module.
+                                @endif
+                            </p>
                             <button onclick="window.location.href='{{ $insight2Link }}'" class="mt-3 text-xs w-full bg-white text-navy-900 font-bold px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors shadow-sm no-print flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-chart-pie"></i> {{ $insight2Btn }}
                             </button>

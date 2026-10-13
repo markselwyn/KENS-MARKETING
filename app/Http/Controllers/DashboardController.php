@@ -105,11 +105,9 @@ class DashboardController extends Controller
         if ($criticalItem) {
             $insight1Title = "Depletion Warning";
             if ($criticalItem->in_stock == 0) {
-                $insight1Text = "<strong>{$criticalItem->product_name}</strong> is currently <strong>Out of Stock</strong>. Restocking required.";
                 $insight1Badge = "Out of Stock";
                 $insight1Color = "red";
             } else {
-                $insight1Text = "<strong>{$criticalItem->product_name}</strong> has <strong>Limited Stock</strong> ({$criticalItem->in_stock} remaining). Projected to stock out soon based on reorder point ({$criticalItem->reorder_point}).";
                 $insight1Badge = "Limited Stock";
                 $insight1Color = "orange";
             }
@@ -117,7 +115,6 @@ class DashboardController extends Controller
             $insight1Link = url('/inventory?status=limited_stock');
         } else {
             $insight1Title = "Stock Levels Optimal";
-            $insight1Text = "All products are currently <strong>Available</strong> and above their reorder points. No immediate replenishment risks detected.";
             $insight1Btn = "View Inventory";
             $insight1Link = url('/inventory');
             $insight1Badge = "Available";
@@ -126,18 +123,18 @@ class DashboardController extends Controller
 
         // --- Insight 2: Category Revenue Lead & Velocity
         $topCategory = $categoryVelocity->first();
+        $insight2Percentage = 0;
+        $insight2Amount = '0.00';
 
         if ($topCategory && $grossRevenue > 0) {
-            $percentage = round(($topCategory->total_sales / $grossRevenue) * 100);
-            $formattedAmount = number_format($topCategory->total_sales, 2);
+            $insight2Percentage = round(($topCategory->total_sales / $grossRevenue) * 100);
+            $insight2Amount = number_format($topCategory->total_sales, 2);
             
             $insight2Title = "Top Selling Category";
-            $insight2Text = "<strong>{$topCategory->category}</strong> category accounts for <strong>{$percentage}%</strong> of total gross revenue (₱{$formattedAmount}). Prioritize marketing and display space for this category.";
             $insight2Btn = "View Sales";
             $insight2Link = url('/sales');
         } else {
             $insight2Title = "Top Selling Category";
-            $insight2Text = "Insufficient sales history to compute category trends. Record additional transactions in the Sales Module.";
             $insight2Btn = "Go to Sales Module";
             $insight2Link = url('/sales');
         }
@@ -150,8 +147,8 @@ class DashboardController extends Controller
             'labels7', 'data7', 'total7',
             'labels30', 'data30', 'total30',
             'labelsYear', 'dataYear', 'totalYear',
-            'insight1Title', 'insight1Text', 'insight1Btn', 'insight1Link', 'insight1Badge', 'insight1Color',
-            'insight2Title', 'insight2Text', 'insight2Btn', 'insight2Link'
+            'criticalItem', 'insight1Title', 'insight1Btn', 'insight1Link', 'insight1Badge', 'insight1Color',
+            'topCategory', 'insight2Percentage', 'insight2Amount', 'insight2Title', 'insight2Btn', 'insight2Link'
         ));
     }
 

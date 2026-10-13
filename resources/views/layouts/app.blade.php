@@ -294,9 +294,39 @@
         });
 
         function renderResults(data, query) {
-            resultsBox.innerHTML = ''; 
+            resultsBox.replaceChildren();
             let hasResults = false;
             const q = query.toLowerCase();
+
+            // Build trusted markup separately from the text returned by search.
+            const createElement = (tag, className, text) => {
+                const element = document.createElement(tag);
+                element.className = className;
+                if (text !== undefined) element.textContent = text;
+                return element;
+            };
+
+            const appendHeading = (text, spacing) => {
+                resultsBox.appendChild(createElement('div', 'px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 ' + spacing + ' rounded', text));
+            };
+
+            const appendResult = (options) => {
+                const link = createElement('a', options.linkClass);
+                link.href = options.href;
+                if (options.newTab) link.target = '_blank';
+
+                const iconContainer = createElement('div', options.iconContainerClass);
+                iconContainer.appendChild(createElement('i', options.iconClass));
+
+                const content = createElement('div', options.contentClass ?? '');
+                content.appendChild(createElement('h4', options.titleClass, options.title));
+                if (options.detail !== undefined) {
+                    content.appendChild(createElement('p', options.detailClass ?? 'text-xs text-gray-500', options.detail));
+                }
+
+                link.append(iconContainer, content);
+                resultsBox.appendChild(link);
+            };
 
             // 1. RENDER SYSTEM MODULES (The Smart Router part)
             const modules = [
@@ -306,7 +336,7 @@
                 { name: 'Report Center', url: '/reports', icon: 'fa-file-invoice', keys: ['report', 'summary', 'audit', 'margin', 'archive'] },
                 { name: 'DSS Insights', url: '/dss-insights', icon: 'fa-lightbulb', keys: ['dss', 'insight', 'pattern'] },
                 @if(Auth::check() && strtolower(trim(Auth::user()->role)) === 'admin')
-                { name: 'Security Hub', url: '{{ route('admin.security') }}', icon: 'fa-shield-halved', keys: ['security', 'admin', 'audit', 'staff', 'approval', 'pending', 'revoked', 'access'] }
+                { name: 'Security Hub', url: {{ \Illuminate\Support\Js::from(route('admin.security')) }}, icon: 'fa-shield-halved', keys: ['security', 'admin', 'audit', 'staff', 'approval', 'pending', 'revoked', 'access'] }
                 @endif
             ];
 
@@ -314,82 +344,85 @@
 
             if (matchedModules.length > 0) {
                 hasResults = true;
-                resultsBox.innerHTML += `<div class="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 mt-1 first:mt-0 rounded">System Pages</div>`;
+                appendHeading('System Pages', 'mt-1 first:mt-0');
                 matchedModules.forEach(mod => {
-                    resultsBox.innerHTML += `
-                        <a href="${mod.url}" class="flex items-center gap-3 p-2.5 hover:bg-gray-100 rounded-lg transition-colors group cursor-pointer">
-                            <div class="bg-navy-900 text-white p-1.5 rounded-md shadow-sm"><i class="fa-solid ${mod.icon} text-xs w-3 text-center"></i></div>
-                            <div>
-                                <h4 class="text-sm font-semibold text-gray-800 group-hover:text-navy-900">${mod.name}</h4>
-                                <p class="text-[10px] text-gray-500 uppercase tracking-wide">Navigate to module</p>
-                            </div>
-                        </a>
-                    `;
+                    appendResult({
+                        href: mod.url,
+                        linkClass: 'flex items-center gap-3 p-2.5 hover:bg-gray-100 rounded-lg transition-colors group cursor-pointer',
+                        iconContainerClass: 'bg-navy-900 text-white p-1.5 rounded-md shadow-sm',
+                        iconClass: 'fa-solid ' + mod.icon + ' text-xs w-3 text-center',
+                        title: mod.name,
+                        titleClass: 'text-sm font-semibold text-gray-800 group-hover:text-navy-900',
+                        detail: 'Navigate to module',
+                        detailClass: 'text-[10px] text-gray-500 uppercase tracking-wide',
+                    });
                 });
             }
 
             // 2. RENDER PRODUCTS
             if (data.products.length > 0) {
                 hasResults = true;
-                resultsBox.innerHTML += `<div class="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 mt-2 rounded">Inventory Items</div>`;
+                appendHeading('Inventory Items', 'mt-2');
                 data.products.forEach(product => {
-                    resultsBox.innerHTML += `
-                        <a href="/inventory?search=${encodeURIComponent(product.product_name)}" class="flex items-center gap-3 p-2.5 hover:bg-blue-50 rounded-lg transition-colors group cursor-pointer">
-                            <div class="bg-blue-100 text-blue-600 p-1.5 rounded-md"><i class="fa-solid fa-box text-xs w-3 text-center"></i></div>
-                            <div>
-                                <h4 class="text-sm font-semibold text-gray-800 group-hover:text-blue-700">${product.product_name}</h4>
-                                <p class="text-xs text-gray-500">SKU: ${product.sku} • Stock: ${product.in_stock}</p>
-                            </div>
-                        </a>
-                    `;
+                    const name = String(product.product_name ?? '');
+                    appendResult({
+                        href: '/inventory?search=' + encodeURIComponent(name),
+                        linkClass: 'flex items-center gap-3 p-2.5 hover:bg-blue-50 rounded-lg transition-colors group cursor-pointer',
+                        iconContainerClass: 'bg-blue-100 text-blue-600 p-1.5 rounded-md',
+                        iconClass: 'fa-solid fa-box text-xs w-3 text-center',
+                        title: name,
+                        titleClass: 'text-sm font-semibold text-gray-800 group-hover:text-blue-700',
+                        detail: 'SKU: ' + product.sku + ' • Stock: ' + product.in_stock,
+                    });
                 });
             }
 
             // 3. RENDER SALES
             if (data.sales.length > 0) {
                 hasResults = true;
-                resultsBox.innerHTML += `<div class="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 mt-2 rounded">Sales & Receipts</div>`;
+                appendHeading('Sales & Receipts', 'mt-2');
                 data.sales.forEach(sale => {
-                    let rcNum = "RC-" + String(sale.id).padStart(5, '0');
-                    resultsBox.innerHTML += `
-                        <a href="/sales" class="flex items-center gap-3 p-2.5 hover:bg-green-50 rounded-lg transition-colors group cursor-pointer">
-                            <div class="bg-green-100 text-green-600 p-1.5 rounded-md"><i class="fa-solid fa-receipt text-xs w-3 text-center"></i></div>
-                            <div>
-                                <h4 class="text-sm font-semibold text-gray-800 group-hover:text-green-700">#${rcNum}</h4>
-                                <p class="text-xs text-gray-500">Sold: ${sale.quantity_sold}x ${sale.product ? sale.product.product_name : 'Item'}</p>
-                            </div>
-                        </a>
-                    `;
+                    let rcNum = 'RC-' + String(sale.id).padStart(5, '0');
+                    appendResult({
+                        href: '/sales',
+                        linkClass: 'flex items-center gap-3 p-2.5 hover:bg-green-50 rounded-lg transition-colors group cursor-pointer',
+                        iconContainerClass: 'bg-green-100 text-green-600 p-1.5 rounded-md',
+                        iconClass: 'fa-solid fa-receipt text-xs w-3 text-center',
+                        title: '#' + rcNum,
+                        titleClass: 'text-sm font-semibold text-gray-800 group-hover:text-green-700',
+                        detail: 'Sold: ' + sale.quantity_sold + 'x ' + (sale.product ? sale.product.product_name : 'Item'),
+                    });
                 });
             }
 
             // 4. RENDER REPORTS
             if (data.reports.length > 0) {
                 hasResults = true;
-                resultsBox.innerHTML += `<div class="px-3 py-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider bg-gray-50/50 mt-2 rounded">Archived Reports</div>`;
+                appendHeading('Archived Reports', 'mt-2');
                 data.reports.forEach(report => {
-                    let icon = report.format === 'pdf' ? '<i class="fa-solid fa-file-pdf text-red-500 text-xs w-3 text-center"></i>' : '<i class="fa-solid fa-file-excel text-green-600 text-xs w-3 text-center"></i>';
-                    let link = report.format === 'pdf' ? `/reports/archive/${report.id}/view` : `/reports/archive/${report.id}/download`;
-                    
-                    resultsBox.innerHTML += `
-                        <a href="${link}" target="_blank" class="flex items-center gap-3 p-2.5 hover:bg-red-50 rounded-lg transition-colors group cursor-pointer">
-                            <div class="bg-gray-100 p-1.5 rounded-md">${icon}</div>
-                            <div class="overflow-hidden">
-                                <h4 class="text-sm font-semibold text-gray-800 group-hover:text-red-700 truncate">${report.report_name}</h4>
-                            </div>
-                        </a>
-                    `;
+                    const isPdf = report.format === 'pdf';
+                    const id = encodeURIComponent(String(report.id));
+                    appendResult({
+                        href: '/reports/archive/' + id + (isPdf ? '/view' : '/download'),
+                        newTab: true,
+                        linkClass: 'flex items-center gap-3 p-2.5 hover:bg-red-50 rounded-lg transition-colors group cursor-pointer',
+                        iconContainerClass: 'bg-gray-100 p-1.5 rounded-md',
+                        iconClass: 'fa-solid ' + (isPdf ? 'fa-file-pdf text-red-500' : 'fa-file-excel text-green-600') + ' text-xs w-3 text-center',
+                        contentClass: 'overflow-hidden',
+                        title: report.report_name,
+                        titleClass: 'text-sm font-semibold text-gray-800 group-hover:text-red-700 truncate',
+                    });
                 });
             }
 
             // If completely empty
             if (!hasResults) {
-                resultsBox.innerHTML = `
-                    <div class="p-6 text-center text-gray-500">
-                        <i class="fa-solid fa-magnifying-glass text-2xl mb-2 text-gray-300"></i>
-                        <p class="text-sm font-medium">No results found for "${query}"</p>
-                    </div>
-                `;
+                const empty = createElement('div', 'p-6 text-center text-gray-500');
+                empty.append(
+                    createElement('i', 'fa-solid fa-magnifying-glass text-2xl mb-2 text-gray-300'),
+                    createElement('p', 'text-sm font-medium', 'No results found for "' + query + '"'),
+                );
+                resultsBox.appendChild(empty);
             }
         }
 
