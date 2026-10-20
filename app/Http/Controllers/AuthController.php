@@ -61,12 +61,20 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'current_password' => ['nullable', 'required_with:password', 'current_password'],
+            'current_password' => [
+                'bail',
+                'nullable',
+                'required_with:password',
+                Rule::requiredIf(fn () => $request->input('email') !== $originalEmail),
+                'string',
+                'current_password',
+            ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ], [
             'profile_photo.image' => 'Choose a valid profile image.',
             'profile_photo.mimes' => 'The profile image must be a JPG, PNG, or WebP file.',
             'profile_photo.max' => 'The profile image must not exceed 2 MB.',
+            'current_password.required' => 'Enter your current password to change your email or password.',
             'current_password.current_password' => 'The current password is incorrect.',
             'password.confirmed' => 'The new password confirmation does not match.',
         ]);
