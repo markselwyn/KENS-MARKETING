@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\User;
-use App\Notifications\StaffAccessGranted;
+use App\Mail\StaffAccountApproved;
+use App\Mail\StaffAccountRejected;
 use Spatie\Activitylog\Models\Activity;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 
 class AdminController extends Controller
 {
@@ -114,10 +118,11 @@ class AdminController extends Controller
         }
 
         // 5. Keep the complete audit history accessible without loading it all
-        // into memory at once. Each page holds up to 100 matching activities.
+        // into memory at once. Break timestamp ties consistently across pages.
         $systemLogs = $activityQuery
             ->orderBy('created_at', 'desc')
-            ->paginate(100)
+            ->orderBy('id', 'desc')
+            ->paginate(5)
             ->withQueryString();
 
         $hasAuditFilters = collect($auditFilters)->contains(fn ($value) => $value !== '');
@@ -141,20 +146,28 @@ class AdminController extends Controller
         $userRole = strtolower(trim(Auth::user()->role));
         if ($userRole !== 'admin') abort(403);
 
-        $user = User::where('role', 'staff')
-            ->where('is_approved', false)
-            ->whereNull('revoked_at')
-            ->findOrFail($id);
-        $user->is_approved = true;
-        $user->revoked_at = null;
-        $user->save();
+        $user = DB::transaction(function () use ($id) {
+            $user = User::where('role', 'staff')->where('is_approved', false)
+                ->whereNull('revoked_at')->lockForUpdate()->findOrFail($id);
+            $user->is_approved = true;
+            $user->revoked_at = null;
+            $user->save();
 
-        $user->notify(new StaffAccessGranted());
+            activity()->causedBy(Auth::user())
+                ->log("Admin granted system access to {$user->name} ({$user->email}).");
 
-        // Audit Trail
-        activity()
-            ->causedBy(Auth::user())
-            ->log("Admin granted system access to {$user->name} ({$user->email}).");
+            return $user;
+        });
+
+        try {
+            Mail::to($user->email)->send(new StaffAccountApproved($user->name));
+        } catch (\Throwable $exception) {
+            Log::error('Staff approval email delivery failed.', [
+                'user_id' => $user->id, 'exception' => $exception,
+            ]);
+            return back()->with('success', "Staff account for {$user->name} was approved, but email delivery failed.")
+                ->with('mail_failed', true);
+        }
 
         return back()->with('success', "Staff account for {$user->name} has been approved.");
     }
@@ -238,17 +251,31 @@ class AdminController extends Controller
         $userRole = strtolower(trim(Auth::user()->role));
         if ($userRole !== 'admin') abort(403);
 
-        $user = User::findOrFail($id);
-        $name = $user->name;
-        $email = $user->email;
-        
-        // Remove the unapproved account completely
-        $user->delete();
+        [$userId, $name, $email] = DB::transaction(function () use ($id) {
+            $user = User::where('role', 'staff')->where('is_approved', false)
+                ->whereNull('revoked_at')->lockForUpdate()->findOrFail($id);
+            $userId = $user->id;
+            $name = $user->name;
+            $email = $user->email;
 
-        // Audit Trail
-        activity()
-            ->causedBy(Auth::user())
-            ->log("Admin declined system access and removed account request for {$name} ({$email}).");
+            // Preserve the existing rejection behavior: remove the pending account.
+            $user->delete();
+
+            activity()->causedBy(Auth::user())
+                ->log("Admin declined system access and removed account request for {$name} ({$email}).");
+
+            return [$userId, $name, $email];
+        });
+
+        try {
+            Mail::to($email)->send(new StaffAccountRejected($name));
+        } catch (\Throwable $exception) {
+            Log::error('Staff rejection email delivery failed.', [
+                'user_id' => $userId, 'exception' => $exception,
+            ]);
+            return back()->with('success', "Account request for {$name} was declined and removed, but email delivery failed.")
+                ->with('mail_failed', true);
+        }
 
         return back()->with('success', "Account request for {$name} has been declined and removed.");
     }

@@ -4,369 +4,566 @@
 @section('header_title', 'Dashboard Overview')
 
 @section('content')
-
-<style>
-    @media print {
-        #sidebar, header, .no-print { display: none !important; }
-        body, main, .bg-\[\#F9FAFB\] { background-color: white !important; height: auto !important; overflow: visible !important; padding: 0 !important; margin: 0 !important; }
-        .shadow-sm, .shadow-lg, .hover\:shadow-lg { box-shadow: none !important; border: 1px solid #e5e7eb !important; transform: none !important; }
-        .print-header { display: block !important; text-align: center; margin-bottom: 2rem; border-bottom: 2px solid #012C55; padding-bottom: 1rem; }
-        .lg\:col-span-2 { grid-column: span 3 / span 3 !important; }
-        .print-break { page-break-before: always; }
-        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    }
-    .print-header { display: none; }
-</style>
-
-<div class="space-y-6">
-    <div class="print-header text-black">
-        <h1 class="text-3xl font-bold uppercase tracking-wider">Ken's Marketing</h1>
-        <p class="text-sm mt-1">Executive Dashboard Snapshot</p>
-        <p class="text-sm mt-1 text-gray-600">Generated on: {{ date('F j, Y, g:i a') }}</p>
+@php
+    $categoryTotal = (float) $categoryVelocity->sum('total_sales');
+    $categoryDisplay = match (true) {
+        abs($categoryTotal) >= 1_000_000_000 => number_format($categoryTotal / 1_000_000_000, 1).'B',
+        abs($categoryTotal) >= 1_000_000 => number_format($categoryTotal / 1_000_000, 1).'M',
+        abs($categoryTotal) >= 1_000 => number_format($categoryTotal / 1_000, 1).'K',
+        default => number_format($categoryTotal, 2),
+    };
+    $categoryColors = ['#0866ff', '#00a56b', '#ffa31a', '#9561ed'];
+    $categoryChartData = $categoryVelocity->map(fn ($category) => [
+        'label' => $category->category ?: 'Uncategorized',
+        'value' => (float) $category->total_sales,
+    ])->values();
+    $dashboardPeriods = [
+        '7days' => ['labels' => $labels7, 'sales' => $data7, 'estimatedGrossProfit' => $estimatedData7, 'total' => $total7],
+        '30days' => ['labels' => $labels30, 'sales' => $data30, 'estimatedGrossProfit' => $estimatedData30, 'total' => $total30],
+        'year' => ['labels' => $labelsYear, 'sales' => $dataYear, 'estimatedGrossProfit' => $estimatedDataYear, 'total' => $totalYear],
+    ];
+@endphp
+<div class="dashboard-overview">
+    <div class="dashboard-print-heading">
+        <strong>Ken's Marketing</strong>
+        <p>Executive Dashboard Snapshot &middot; {{ now()->format('M j, Y') }}</p>
     </div>
 
-    <div class="animate-fade-in no-print mb-2">
-        <p class="text-gray-500 text-sm">Here's what's happening with your store today.</p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in delay-100">
-        
-        <!-- GROSS REVENUE -->
-        <div class="bg-navy-900 rounded-2xl p-6 text-white shadow-sm border border-navy-700 relative overflow-hidden group hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer print:bg-white print:text-black print:border-gray-300">
-            <div class="absolute right-0 top-0 opacity-10 transform translate-x-4 -translate-y-4 group-hover:scale-110 transition-transform duration-500 ease-out no-print">
-                <i class="fa-solid fa-chart-line text-8xl"></i>
-            </div>
-            <div class="flex items-center gap-3 mb-4">
-                <div class="bg-white/20 p-2 rounded-lg print:bg-gray-100 print:text-gray-600"><i class="fa-solid fa-wallet text-white print:text-gray-600 text-sm"></i></div>
-                <h3 class="font-medium text-blue-100 text-sm print:text-gray-600">Gross Revenue</h3>
-            </div>
-            <h2 class="text-3xl font-bold tracking-tight mb-1 truncate" title="₱{{ number_format($grossRevenue, 2) }}">₱{{ number_format($grossRevenue, 2) }}</h2>
-            <p class="text-xs text-blue-200 font-medium print:text-gray-500">Updated just now</p>
+    <div class="dashboard-heading">
+        <div>
+            <h1>Dashboard Overview</h1>
+            <p>Monitor your sales, inventory, and business performance.</p>
         </div>
-
-        <!-- NET PROFIT -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer print:border-gray-300">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="bg-green-100 p-2 rounded-lg"><i class="fa-solid fa-money-bill-trend-up text-green-600 text-sm"></i></div>
-                <h3 class="font-medium text-gray-500 text-sm">Net Profit</h3>
+        <div class="dashboard-header-tools">
+            <div id="dashboard-live-clock" class="dashboard-live-clock" role="timer" aria-label="Time in Asia/Manila" aria-live="off">
+                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                <time>{{ now('Asia/Manila')->format('h:i:s A') }}</time>
             </div>
-            <h2 class="text-3xl font-bold text-gray-800 tracking-tight mb-1 truncate" title="₱{{ number_format($netProfit, 2) }}">₱{{ number_format($netProfit, 2) }}</h2>
-            <p class="text-xs text-green-500 font-medium"><i class="fa-solid fa-arrow-up mr-1"></i> Est. 30% Margin</p>
-        </div>
-
-        <!-- AVG ORDER VALUE -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer print:border-gray-300">
-            <div class="flex items-center gap-3 mb-4">
-                <div class="bg-blue-100 p-2 rounded-lg"><i class="fa-solid fa-basket-shopping text-blue-600 text-sm"></i></div>
-                <h3 class="font-medium text-gray-500 text-sm">Avg. Order Value</h3>
-            </div>
-            <h2 class="text-3xl font-bold text-gray-800 tracking-tight mb-1 truncate" title="₱{{ number_format($avgOrderValue, 2) }}">₱{{ number_format($avgOrderValue, 2) }}</h2>
-            <p class="text-xs text-gray-400 font-medium">Based on {{ $totalOrders ?? 0 }} orders</p>
-        </div>
-
-        <!-- RESTOCK REQUIRED WITH AUTO-FILTER LINK -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm {{ $lowStockCount > 0 ? 'border-red-100' : 'border-gray-100' }} hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden group print:border-gray-300 flex flex-col justify-between cursor-pointer">
-            @if($lowStockCount > 0)
-                <div class="absolute left-0 top-0 w-1 h-full bg-red-500 group-hover:w-2 transition-all duration-300 no-print"></div>
-            @else
-                <div class="absolute left-0 top-0 w-1 h-full bg-green-500 group-hover:w-2 transition-all duration-300 no-print"></div>
-            @endif
-            
-            <div>
-                <div class="flex items-center gap-3 mb-3">
-                    <div class="{{ $lowStockCount > 0 ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-500' }} p-2 rounded-lg">
-                        <i class="fa-solid {{ $lowStockCount > 0 ? 'fa-triangle-exclamation' : 'fa-check-circle' }} text-sm"></i>
+        <div class="dashboard-calendar-wrap">
+            <button type="button" id="dashboard-calendar" class="dashboard-scope dashboard-calendar-trigger" data-date="{{ now()->toDateString() }}" aria-label="Calendar for reference" aria-haspopup="dialog" aria-expanded="false" aria-controls="dashboard-calendar-panel" title="Calendar for reference. Dashboard totals remain all time.">
+                <span class="dashboard-calendar-icon" aria-hidden="true"><i class="fa-regular fa-calendar"></i></span>
+                <span class="dashboard-calendar-caption"><span id="dashboard-calendar-date">{{ now()->format('M j, Y') }}</span></span>
+                <i class="fa-solid fa-chevron-down dashboard-calendar-chevron" aria-hidden="true"></i>
+            </button>
+            <div id="dashboard-calendar-panel" class="dashboard-calendar-panel" role="dialog" aria-label="Choose a reference date" hidden>
+                <div class="dashboard-calendar-toolbar">
+                    <span id="dashboard-calendar-month" aria-live="polite"></span>
+                    <div>
+                        <button type="button" id="dashboard-calendar-previous" aria-label="Previous month"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                        <button type="button" id="dashboard-calendar-next" aria-label="Next month"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
                     </div>
-                    <h3 class="font-medium text-gray-500 text-sm">Restock Required</h3>
                 </div>
-                <h2 class="text-3xl font-bold text-gray-800 tracking-tight mb-1">{{ $lowStockCount }} <span class="text-base font-normal text-gray-500 tracking-normal">items</span></h2>
-                <p class="text-xs text-gray-500 line-clamp-1">Priority: <span class="font-medium {{ $lowStockCount > 0 ? 'text-red-600' : 'text-green-600' }}">{{ $priorityRestock }}</span></p>
+                <div class="dashboard-calendar-weekdays" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+                <div id="dashboard-calendar-days" class="dashboard-calendar-days" role="group" aria-label="Dates"></div>
             </div>
-            <!-- LINK UPDATED HERE -->
-            <a href="/inventory?status=limited_stock" class="mt-4 text-xs text-center block w-full {{ $lowStockCount > 0 ? 'text-red-600 hover:text-red-800 bg-red-50 group-hover:bg-red-100' : 'text-navy-600 hover:text-navy-800 bg-navy-50 group-hover:bg-navy-100' }} font-medium transition-colors py-2 rounded-lg no-print">
-                Review & Restock <i class="fa-solid fa-arrow-right ml-1 transform group-hover:translate-x-1 transition-transform inline-block"></i>
-            </a>
+        </div>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in delay-200">
-        
-        <!-- REVENUE CHART -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 lg:col-span-2 print:border-gray-300">
-            <div class="flex justify-between items-start mb-6">
+    <div class="dashboard-kpis">
+        <article class="dashboard-card dashboard-kpi">
+            <h2>Recorded Revenue</h2>
+            <p class="dashboard-kpi-value" data-kpi="revenue">&#8369;{{ number_format($grossRevenue, 2) }}</p>
+            <span class="sr-only">All-time recorded sales</span>
+        </article>
+        <article class="dashboard-card dashboard-kpi">
+            <h2 title="Estimate: recorded revenue × 30/130, assuming a regular-price sale. Discounts may make the estimate too high.">Estimated Gross Profit</h2>
+            <p class="dashboard-kpi-value" data-kpi="profit">
+                @if ($estimatedGrossProfit === null)
+                    Unavailable
+                @else
+                    &#8369;{{ $estimatedGrossProfit }}
+                @endif
+            </p>
+            <span class="sr-only">Assumption-based estimate using recorded revenue multiplied by 30 divided by 130. Discounted sales may make the estimate too high. This is not actual net profit.</span>
+        </article>
+        <article class="dashboard-card dashboard-kpi">
+            <h2>Total Orders</h2>
+            <p class="dashboard-kpi-value" data-kpi="orders">{{ number_format($totalOrders) }}</p>
+            <span class="sr-only">All-time recorded transactions</span>
+        </article>
+        <article class="dashboard-card dashboard-kpi">
+            <h2>Items to Restock</h2>
+            <p class="dashboard-kpi-value" data-kpi="restock" title="{{ $priorityRestock }}">{{ number_format($lowStockCount) }}</p>
+            <p id="restock-priority" class="sr-only" title="{{ $priorityRestock }}">{{ $priorityRestock }}</p>
+            <a class="dashboard-restock-link" href="{{ route('inventory.index', ['status' => 'limited_stock']) }}">Review &amp; Restock</a>
+        </article>
+    </div>
+
+    <div class="dashboard-row dashboard-row-charts">
+        <section class="dashboard-card dashboard-trend" aria-labelledby="trend-heading">
+            <div class="dashboard-card-heading">
                 <div>
-                    <h2 class="text-lg font-semibold text-gray-800">Revenue Trend</h2>
-                    <p class="text-sm text-gray-500 mt-1 transition-all duration-300 flex items-center" id="revenue-total">
-                        ₱{{ number_format($total7, 2) }} 
-                        <span class="text-green-500 font-medium bg-green-50 px-2 py-0.5 rounded text-xs ml-2 flex items-center gap-1">
-                            <span class="relative flex h-2 w-2">
-                              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                              <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                            </span>
-                            Live
-                        </span>
-                    </p>
+                    <h2 id="trend-heading">Sales &amp; Estimated Gross Profit Trend</h2>
+                    <p>Estimated gross profit assumes regular-price sales at 30% markup; discounts may make it high.</p>
                 </div>
-                <select id="timeframe-selector" onchange="updateChartData()" class="bg-gray-50 border border-gray-200 text-gray-700 text-sm font-medium rounded-lg focus:ring-navy-700 focus:border-navy-700 block p-2.5 cursor-pointer outline-none hover:bg-gray-100 transition-colors duration-200 shadow-sm no-print">
-                    <option value="7days" selected>Last 7 Days</option>
-                    <option value="30days">Last 30 Days</option>
-                    <option value="year">This Year</option>
-                </select>
+                <label class="dashboard-period">
+                    <span class="sr-only">Sales and estimated gross profit period</span>
+                    <select id="timeframe-selector" onchange="updateChartData()">
+                        <option value="7days" selected>This Week</option>
+                        <option value="30days">Last 30 Days</option>
+                        <option value="year">This Year</option>
+                    </select>
+                </label>
             </div>
-            <div class="relative h-72 w-full">
-                <canvas id="revenueChart"></canvas>
-            </div>
-        </div>
+            <div class="dashboard-chart-legend"><span><i class="dashboard-dot dashboard-dot-sales"></i> Sales</span><span><i class="dashboard-dot dashboard-dot-profit"></i> Estimated Gross Profit</span></div>
+            <div class="dashboard-chart"><canvas id="revenueChart" role="img" aria-label="Recorded sales and assumption-based estimated gross profit trend"></canvas></div>
+            <p class="dashboard-chart-status" hidden>Charts could not load. Summary values remain available.</p>
+            <p class="dashboard-chart-footnote">Sales in selected period: <span id="revenue-total">&#8369;{{ number_format($total7, 2) }}</span></p>
+        </section>
 
-        <!-- REAL DYNAMIC SMART INSIGHTS CARD -->
-        <div class="bg-gradient-to-br from-navy-900 to-navy-700 rounded-2xl p-6 shadow-sm border border-navy-700 text-white flex flex-col hover:shadow-lg transition-shadow duration-300 print:bg-white print:text-black print:border-gray-300">
-            <div class="flex items-center justify-between mb-6">
-                <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-wand-magic-sparkles text-yellow-400 print:text-black"></i>
-                    <h2 class="text-lg font-semibold"> Smart Insights</h2>
+        <section class="dashboard-card dashboard-peak" aria-labelledby="peak-heading">
+            <div class="dashboard-card-heading">
+                <div>
+                    <h2 id="peak-heading">Peak Hour Tracker</h2>
+                    <p id="peak-description">Today's sales revenue by time bucket (PHP).</p>
                 </div>
-                <span class="bg-white/20 text-xs px-2 py-1 rounded-md font-medium print:bg-gray-200 print:text-black flex items-center gap-1">
-                    Live
-                </span>
-            </div>
-            
-            <div class="flex-1 space-y-4">
-                <!-- Insight 1: Inventory (UPDATED TERMINOLOGY) -->
-                <div class="bg-white/10 rounded-xl p-4 border border-white/20 hover:bg-white/20 transition-colors duration-200 cursor-pointer group print:bg-gray-50 print:border-gray-200">
-                    <div class="flex items-start gap-3">
-                        <div class="mt-0.5 text-{{ $insight1Color }}-400 group-hover:scale-110 transition-transform print:text-{{ $insight1Color }}-600 text-lg">
-                            <i class="fa-solid fa-{{ $insight1Badge === 'Out of Stock' || $insight1Badge === 'Limited Stock' ? 'triangle-exclamation' : 'circle-check' }}"></i>
-                        </div>
-                        <div class="w-full">
-                            <h4 class="text-sm font-semibold text-white print:text-black flex items-center gap-2">
-                                {{ $insight1Title }}
-                                <span class="text-[9px] px-1.5 py-0.5 rounded uppercase tracking-wider font-bold {{ $insight1Badge === 'Out of Stock' ? 'bg-red-500 text-white' : ($insight1Badge === 'Limited Stock' ? 'bg-orange-500 text-white' : 'bg-green-500 text-white') }}">
-                                    {{ $insight1Badge }}
-                                </span>
-                            </h4>
-                            <p class="text-xs text-gray-300 mt-1 print:text-gray-600 leading-relaxed">
-                                @if($criticalItem)
-                                    @if($criticalItem->in_stock == 0)
-                                        <strong>{{ $criticalItem->product_name }}</strong> is currently <strong>Out of Stock</strong>. Restocking required.
-                                    @else
-                                        <strong>{{ $criticalItem->product_name }}</strong> has <strong>Limited Stock</strong> ({{ $criticalItem->in_stock }} remaining). Projected to stock out soon based on reorder point ({{ $criticalItem->reorder_point }}).
-                                    @endif
-                                @else
-                                    All products are currently <strong>Available</strong> and above their reorder points. No immediate replenishment risks detected.
-                                @endif
-                            </p>
-                            <button onclick="window.location.href='{{ $insight1Link }}'" class="mt-3 text-xs w-full bg-white text-navy-900 font-bold px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors shadow-sm no-print">
-                                {{ $insight1Btn }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Insight 2: Sales Trends -->
-                <div class="bg-white/10 rounded-xl p-4 border border-white/20 hover:bg-white/20 transition-colors duration-200 cursor-pointer group print:bg-gray-50 print:border-gray-200">
-                    <div class="flex items-start gap-3">
-                        <div class="mt-0.5 text-yellow-400 group-hover:scale-110 transition-transform print:text-yellow-600 text-lg">
-                            <i class="fa-solid fa-lightbulb"></i>
-                        </div>
-                        <div class="w-full">
-                            <h4 class="text-sm font-semibold text-white print:text-black flex items-center gap-2">
-                                {{ $insight2Title }}
-                                <span class="bg-yellow-500 text-navy-900 text-[9px] px-1.5 py-0.5 rounded uppercase tracking-wider font-bold">Calculated</span>
-                            </h4>
-                            <p class="text-xs text-gray-300 mt-1 print:text-gray-600 leading-relaxed">
-                                @if($topCategory && $grossRevenue > 0)
-                                    <strong>{{ $topCategory->category }}</strong> category accounts for <strong>{{ $insight2Percentage }}%</strong> of total gross revenue (₱{{ $insight2Amount }}). Prioritize marketing and display space for this category.
-                                @else
-                                    Insufficient sales history to compute category trends. Record additional transactions in the Sales Module.
-                                @endif
-                            </p>
-                            <button onclick="window.location.href='{{ $insight2Link }}'" class="mt-3 text-xs w-full bg-white text-navy-900 font-bold px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors shadow-sm no-print flex items-center justify-center gap-2">
-                                <i class="fa-solid fa-chart-pie"></i> {{ $insight2Btn }}
-                            </button>
-                        </div>
-                    </div>
+                <div class="dashboard-segmented" role="group" aria-label="Peak tracker period">
+                    <button type="button" id="dashboard-daily-peak" aria-pressed="true" onclick="showDashboardPeak('daily')">Daily</button>
+                    <button type="button" id="dashboard-weekly-peak" aria-pressed="false" onclick="showDashboardPeak('weekly')">Weekly</button>
                 </div>
             </div>
-        </div>
+            <div class="dashboard-chart"><canvas id="dashboardPeakChart" role="img" aria-label="Sales revenue by time bucket"></canvas></div>
+            <p class="dashboard-chart-status" hidden>Charts could not load. Summary values remain available.</p>
+            <p class="dashboard-chart-footnote">Daily: existing sales time buckets. Weekly: Monday&ndash;Sunday.</p>
+        </section>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 print-break">
-        
-        <!-- CATEGORY VELOCITY -->
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 animate-fade-in delay-300 print:border-gray-300">
-            <h2 class="text-lg font-semibold text-gray-800 mb-6">Category Sales Velocity</h2>
-            <div class="space-y-6">
-                @php 
-                    $colors = ['bg-navy-900', 'bg-blue-600', 'bg-indigo-400', 'bg-sky-300']; 
-                @endphp
-                
-                @forelse($categoryVelocity as $index => $cat)
-                    @php
-                        $percentage = ($maxCategorySales > 0) ? ($cat->total_sales / $maxCategorySales) * 100 : 0;
-                        $barColor = $colors[$index % count($colors)];
-                    @endphp
-                    <div class="group cursor-default">
-                        <div class="flex justify-between text-sm font-medium mb-2">
-                            <span class="text-gray-700">{{ $cat->category ?: 'Uncategorized' }}</span>
-                            <span class="text-gray-900 font-bold">₱{{ number_format($cat->total_sales, 2) }}</span>
-                        </div>
-                        <div class="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
-                            <div class="{{ $barColor }} h-2.5 rounded-full transition-all duration-1000 ease-out print:bg-gray-800" style="width: {{ $percentage }}%"></div>
-                        </div>
-                    </div>
-                @empty
-                    <p class="text-sm text-gray-500 italic text-center py-4">No categories have sales data yet.</p>
-                @endforelse
+    <div class="dashboard-row dashboard-row-details">
+        <section class="dashboard-card dashboard-category" aria-labelledby="category-heading">
+            <div class="dashboard-card-heading">
+                <div><h2 id="category-heading">Sales by Category</h2><p>Analyze category performance by selected period.</p></div>
+                <label class="dashboard-period dashboard-category-period">
+                    <span class="sr-only">Category sales period</span>
+                    <select id="category-period-selector">
+                        <option value="today">Today</option>
+                        <option value="week">This Week</option>
+                        <option value="month">This Month</option>
+                        <option value="30days">Last 30 Days</option>
+                        <option value="all" selected>All Time</option>
+                    </select>
+                </label>
             </div>
-        </div>
+            <div class="dashboard-category-tabs" role="group" aria-label="Category sales metric">
+                <button type="button" data-category-metric="revenue" aria-pressed="true">Revenue</button>
+                <button type="button" data-category-metric="units" aria-pressed="false">Units Sold</button>
+            </div>
+            <div class="dashboard-category-content" id="dashboard-category-content" @if($categoryTotal <= 0) hidden @endif>
+                <div class="dashboard-doughnut">
+                    <canvas id="dashboardCategoryChart" role="img" aria-label="Revenue share of the displayed categories"></canvas>
+                    <div class="dashboard-doughnut-label"><strong id="dashboard-category-total" data-category-total="{{ number_format($categoryTotal, 2, '.', '') }}" title="PHP {{ number_format($categoryTotal, 2) }}" aria-label="Shown category sales: PHP {{ number_format($categoryTotal, 2) }}">&#8369;{{ $categoryDisplay }}</strong><span id="dashboard-category-total-label">Shown revenue</span></div>
+                </div>
+                <div class="dashboard-category-legend" id="dashboard-category-legend">
+                    @foreach($categoryVelocity as $index => $cat)
+                        @php $share = $categoryTotal > 0 ? ($cat->total_sales / $categoryTotal) * 100 : 0; @endphp
+                        <div class="dashboard-category-item" title="{{ $cat->category ?: 'Uncategorized' }}: PHP {{ number_format($cat->total_sales, 2) }}">
+                            <div class="dashboard-category-item-heading">
+                                <span class="dashboard-dot" style="background-color: {{ $categoryColors[$index % 4] }}"></span>
+                                <span class="dashboard-category-name" data-category-name title="{{ $cat->category ?: 'Uncategorized' }}">{{ $cat->category ?: 'Uncategorized' }}</span>
+                                <strong class="sr-only">&#8369;{{ number_format($cat->total_sales, 2) }}</strong>
+                                <span class="dashboard-category-share">{{ number_format($share, 1) }}%</span>
+                            </div>
+                            <div class="dashboard-category-bar"><span style="width: {{ $share }}%; background-color: {{ $categoryColors[$index % 4] }}"></span></div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            <div class="dashboard-empty" id="dashboard-category-empty" @if($categoryTotal > 0) hidden @endif><i class="fa-solid fa-chart-pie" aria-hidden="true"></i><p>No category sales to display yet.</p><span>Record transactions in the Sales Module to populate this chart.</span></div>
+            <p id="dashboard-category-summary" class="sr-only" role="status" aria-live="polite"></p>
+            <p class="dashboard-chart-footnote">Top four categories by selected metric. Percentages show shares within the displayed categories.</p>
+            <p class="dashboard-chart-status" id="dashboard-category-chart-status" hidden>Charts could not load. Category totals remain available.</p>
+        </section>
 
-        <!-- RECENT TRANSACTIONS -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in delay-300 print:border-gray-300">
-            <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-                <h2 class="text-lg font-semibold text-gray-800">Recent Transactions</h2>
-                <a href="/sales" class="text-xs text-navy-600 font-medium hover:underline no-print">View Ledger</a>
+        <section class="dashboard-card dashboard-transactions" aria-labelledby="transactions-heading">
+            <div class="dashboard-card-heading">
+                <div><h2 id="transactions-heading">Recent Transactions</h2><p>The latest recorded sales.</p></div>
+                <a href="{{ route('sales.index') }}" class="dashboard-view-all">View All <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left text-gray-500">
-                    <thead class="text-xs text-gray-700 uppercase bg-gray-50">
-                        <tr>
-                            <th scope="col" class="px-6 py-4 font-semibold">Receipt No.</th>
-                            <th scope="col" class="px-6 py-4 font-semibold">Purchased Items</th>
-                            <th scope="col" class="px-6 py-4 font-semibold">Date</th>
-                            <th scope="col" class="px-6 py-4 font-semibold text-right">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100">
+            <div class="dashboard-table-scroll" aria-label="Recent transactions table">
+                <table class="dashboard-table">
+                    <thead><tr><th scope="col">Receipt No.</th><th scope="col">Purchased Items</th><th scope="col">Date</th><th scope="col">Amount</th></tr></thead>
+                    <tbody>
                         @forelse($recentTransactions as $transaction)
-                            <tr class="bg-white hover:bg-gray-50 transition-colors duration-200">
-                                <td class="px-6 py-4 font-medium text-navy-900">#RC-{{ str_pad($transaction->id, 5, '0', STR_PAD_LEFT) }}</td>
-                                <td class="px-6 py-4">
-                                    <div class="text-gray-900 font-medium">{{ $transaction->customer_name ?? 'Walk-in Customer' }}</div>
-                                    <div class="text-xs text-gray-500 mt-0.5"><i class="fa-solid fa-basket-shopping mr-1"></i> {{ $transaction->quantity_sold ?? 1 }}x {{ $transaction->product->product_name ?? 'Unknown Item' }}</div>
-                                </td>
-                                <td class="px-6 py-4 text-xs text-gray-400">{{ $transaction->created_at->diffForHumans() }}</td>
-                                <td class="px-6 py-4 font-bold text-green-600 text-right">₱{{ number_format($transaction->total_amount, 2) }}</td>
+                            <tr>
+                                <td><a href="{{ route('sales.index', ['search' => $transaction->receipt_reference]) }}">#{{ $transaction->receipt_reference }}</a></td>
+                                <td><span class="dashboard-item-name" title="{{ $transaction->quantity_sold ?? 1 }}x {{ $transaction->import_product_name ?: ($transaction->product?->product_name ?? 'Unknown Item') }}">{{ $transaction->quantity_sold ?? 1 }}x {{ $transaction->import_product_name ?: ($transaction->product?->product_name ?? 'Unknown Item') }}</span><small class="sr-only">{{ $transaction->customer_name ?? 'Walk-in Customer' }}</small></td>
+                                <td><time datetime="{{ $transaction->created_at->toIso8601String() }}" title="{{ $transaction->created_at->diffForHumans() }}">{{ $transaction->created_at->format('M j, Y') }}</time></td>
+                                <td class="dashboard-amount">&#8369;{{ number_format($transaction->total_amount, 2) }}</td>
                             </tr>
                         @empty
-                            <tr>
-                                <td colspan="4" class="px-6 py-8 text-center text-gray-500 italic">No recent transactions found.</td>
-                            </tr>
+                            <tr><td colspan="4" class="dashboard-empty-row">No recent transactions found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    let myChart; 
+    const dashboardPeriods = {{ \Illuminate\Support\Js::from($dashboardPeriods) }};
+    const dashboardCategoryPeriods = {{ \Illuminate\Support\Js::from($dashboardCategoryPeriods) }};
+    const dashboardCategoryColors = {{ \Illuminate\Support\Js::from($categoryColors) }};
+    const dashboardPeakDaily = {{ \Illuminate\Support\Js::from($dashboardPeakDaily) }};
+    const dashboardPeakWeekly = {{ \Illuminate\Support\Js::from($dashboardPeakWeekly) }};
+    const dashboardMoney = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' });
+    const dashboardReducedMotion = document.body.classList.contains('reduce-motion');
+    let myChart;
+    let dashboardPeakChart;
 
-    const labels7 = @json($labels7);
-    const data7 = @json($data7);
-    const text7 = '₱{{ number_format($total7, 2) }} <span class="text-green-500 font-medium bg-green-50 px-2 py-0.5 rounded text-xs ml-2 flex items-center gap-1"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span></span> Live</span>';
+    function dashboardAxisMoney(value) {
+        const amount = Number(value);
+        return '\u20b1' + (Math.abs(amount) >= 1000000 ? (amount / 1000000).toLocaleString('en-PH', { maximumFractionDigits: 1 }) + 'M' :
+            Math.abs(amount) >= 1000 ? (amount / 1000).toLocaleString('en-PH', { maximumFractionDigits: 1 }) + 'K' : amount.toLocaleString('en-PH'));
+    }
 
-    const labels30 = @json($labels30);
-    const data30 = @json($data30);
-    const text30 = '₱{{ number_format($total30, 2) }} <span class="text-green-500 font-medium bg-green-50 px-2 py-0.5 rounded text-xs ml-2 flex items-center gap-1"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span></span> Live</span>';
-
-    const labelsYear = @json($labelsYear);
-    const dataYear = @json($dataYear);
-    const textYear = '₱{{ number_format($totalYear, 2) }} <span class="text-green-500 font-medium bg-green-50 px-2 py-0.5 rounded text-xs ml-2 flex items-center gap-1"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span></span> Live</span>';
-
-    document.addEventListener("DOMContentLoaded", function() {
-        initChart();
-    });
-
-    function initChart() {
-        const revCtx = document.getElementById('revenueChart').getContext('2d');
-        
-        let gradient = revCtx.createLinearGradient(0, 0, 0, 400);
-        gradient.addColorStop(0, '#17507E');   
-        gradient.addColorStop(1, '#012C55');
-
-        myChart = new Chart(revCtx, {
-            type: 'bar',
-            data: {
-                labels: labels7,
-                datasets: [{
-                    label: 'Revenue (₱)',
-                    data: data7,
-                    backgroundColor: gradient,
-                    borderRadius: 6,
-                    barThickness: 30
-                }]
+    function dashboardChartOptions() {
+        const dark = document.documentElement.classList.contains('dark');
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: dashboardReducedMotion ? false : { duration: 450 },
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#012c55',
+                    padding: 11,
+                    callbacks: { label: context => context.raw === null
+                        ? context.dataset.label + ': unavailable'
+                        : context.dataset.label + ': ' + dashboardMoney.format(Number(context.raw)) },
+                },
             },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                animation: {
-                    duration: 800,
-                    easing: 'easeOutQuart'
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { 
-                        backgroundColor: '#012C55', 
-                        padding: 12, 
-                        cornerRadius: 8,
-                        callbacks: {
-                            label: function(context) {
-                                return '₱' + context.raw.toLocaleString();
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    y: { 
-                        beginAtZero: true, 
-                        grid: { color: '#f3f4f6', drawBorder: false }, 
-                        border: { display: false }, 
-                        ticks: { 
-                            color: '#9ca3af', 
-                            font: { family: 'Inter' },
-                            callback: function(value) {
-                                return value >= 1000 ? (value/1000) + 'k' : value;
-                            }
-                        } 
-                    },
-                    x: { grid: { display: false }, border: { display: false }, ticks: { color: '#6b7280', font: { family: 'Inter' } } }
-                }
-            }
-        });
+            scales: {
+                x: { grid: { color: dark ? '#26354b' : '#eaf0fa' }, border: { display: false }, ticks: { color: dark ? '#b2c5e0' : '#3b5383', font: { size: 13 }, maxRotation: 0 } },
+                y: { beginAtZero: true, grid: { color: dark ? '#26354b' : '#eaf0fa' }, border: { display: false }, ticks: { color: dark ? '#b2c5e0' : '#3b5383', font: { size: 13 }, callback: dashboardAxisMoney, maxTicksLimit: 6 } },
+            },
+        };
     }
 
     function updateChartData() {
-        const selector = document.getElementById('timeframe-selector').value;
-        const totalLabel = document.getElementById('revenue-total');
-        
-        totalLabel.style.opacity = '0';
-        
-        setTimeout(() => {
-            let newData = [];
-            let newLabels = [];
-            
-            if (selector === '7days') {
-                newLabels = labels7;
-                newData = data7;
-                totalLabel.innerHTML = text7;
-            } else if (selector === '30days') {
-                newLabels = labels30;
-                newData = data30;
-                totalLabel.innerHTML = text30;
-            } else if (selector === 'year') {
-                newLabels = labelsYear;
-                newData = dataYear;
-                totalLabel.innerHTML = textYear;
-            }
-
-            myChart.data.labels = newLabels;
-            myChart.data.datasets[0].data = newData;
-            myChart.update();
-            
-            totalLabel.style.opacity = '1';
-        }, 200);
+        const period = dashboardPeriods[document.getElementById('timeframe-selector').value];
+        if (!period) return;
+        document.getElementById('revenue-total').textContent = dashboardMoney.format(Number(period.total));
+        if (!myChart) return;
+        const sales = period.sales.map(Number);
+        myChart.data.labels = period.labels;
+        myChart.data.datasets[0].data = sales;
+        myChart.data.datasets[1].data = period.estimatedGrossProfit.map(value => value === null ? null : Number(value));
+        myChart.update();
     }
+
+    function showDashboardPeak(period) {
+        const daily = period === 'daily';
+        document.getElementById('dashboard-daily-peak').setAttribute('aria-pressed', String(daily));
+        document.getElementById('dashboard-weekly-peak').setAttribute('aria-pressed', String(!daily));
+        document.getElementById('peak-description').textContent = daily
+            ? "Today's sales revenue by time bucket (PHP)." : "This week's sales revenue by day (PHP).";
+        document.getElementById('dashboardPeakChart').setAttribute('aria-label', daily ? 'Sales revenue by time bucket' : 'Sales revenue by weekday');
+        if (!dashboardPeakChart) return;
+        const values = (daily ? dashboardPeakDaily : dashboardPeakWeekly).map(Number);
+        const maximum = Math.max(0, ...values);
+        dashboardPeakChart.data.labels = daily ? ['8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        dashboardPeakChart.data.datasets[0].data = values;
+        dashboardPeakChart.data.datasets[0].backgroundColor = values.map(value => value > 0 && value === maximum ? '#1940e9' : '#3199ff');
+        dashboardPeakChart.update();
+    }
+
+
+    let dashboardCategoryChart;
+    let dashboardCategoryMetric = 'revenue';
+
+    function dashboardCategoryChartOptions() {
+        const dark = document.documentElement.classList.contains('dark');
+        return {
+            responsive: true, maintainAspectRatio: false, cutout: '68%',
+            animation: dashboardReducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 350 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: dark ? '#1b2534' : '#012c55', titleColor: '#fff', bodyColor: '#fff',
+                    callbacks: { label: context => context.label + ': ' + (dashboardCategoryMetric === 'revenue'
+                        ? dashboardMoney.format(Number(context.raw)) : Number(context.raw).toLocaleString('en-PH') + ' units') },
+                },
+            },
+        };
+    }
+
+    function updateDashboardCategory() {
+        const selector = document.getElementById('category-period-selector');
+        const metric = dashboardCategoryMetric;
+        const categories = [...(dashboardCategoryPeriods[selector.value] || [])]
+            .filter(category => Number.isFinite(Number(category[metric])) && Number(category[metric]) > 0)
+            .sort((a, b) => Number(b[metric]) - Number(a[metric]) || a.label.localeCompare(b.label))
+            .slice(0, 4);
+        const total = categories.reduce((sum, category) => sum + Number(category[metric]), 0);
+        const content = document.getElementById('dashboard-category-content');
+        const empty = document.getElementById('dashboard-category-empty');
+        const legend = document.getElementById('dashboard-category-legend');
+        const amount = document.getElementById('dashboard-category-total');
+        const caption = metric === 'revenue' ? 'Shown revenue' : 'Units sold';
+        const fullAmount = metric === 'revenue' ? dashboardMoney.format(total) : total.toLocaleString('en-PH') + ' units';
+        content.hidden = total <= 0;
+        empty.hidden = total > 0;
+        empty.querySelector('p').textContent = metric === 'revenue' ? 'No category sales to display yet.' : 'No units sold in this period.';
+        empty.querySelector('span').textContent = 'Choose another period or record sales to populate this chart.';
+        document.querySelectorAll('[data-category-metric]').forEach(button => {
+            button.setAttribute('aria-pressed', String(button.dataset.categoryMetric === metric));
+        });
+        amount.dataset.categoryTotal = total.toFixed(metric === 'revenue' ? 2 : 0);
+        amount.title = fullAmount;
+        amount.setAttribute('aria-label', caption + ': ' + fullAmount);
+        const compact = Math.abs(total) >= 1e9 ? [total / 1e9, 'B'] : Math.abs(total) >= 1e6 ? [total / 1e6, 'M']
+            : Math.abs(total) >= 1e3 ? [total / 1e3, 'K'] : [total, ''];
+        amount.textContent = (metric === 'revenue' ? '\u20b1' : '') + compact[0].toLocaleString('en-PH', {
+            minimumFractionDigits: compact[1] ? 1 : metric === 'revenue' ? 2 : 0,
+            maximumFractionDigits: compact[1] ? 1 : metric === 'revenue' ? 2 : 0,
+        }) + compact[1];
+        document.getElementById('dashboard-category-total-label').textContent = caption;
+        document.getElementById('dashboardCategoryChart').setAttribute('aria-label', caption + ' share of the displayed categories');
+        document.getElementById('dashboard-category-summary').textContent = selector.selectedOptions[0].textContent + ': ' + fullAmount + ' across ' + categories.length + ' displayed categories.';
+        legend.replaceChildren();
+        categories.forEach((category, index) => {
+            const value = Number(category[metric]);
+            const share = total > 0 ? value / total * 100 : 0;
+            const color = dashboardCategoryColors[index % dashboardCategoryColors.length];
+            const full = metric === 'revenue' ? dashboardMoney.format(value) : value.toLocaleString('en-PH') + ' units';
+            const row = document.createElement('div');
+            row.className = 'dashboard-category-item';
+            row.title = category.label + ': ' + full;
+            const heading = document.createElement('div');
+            heading.className = 'dashboard-category-item-heading';
+            const dot = document.createElement('span');
+            dot.className = 'dashboard-dot';
+            dot.style.backgroundColor = color;
+            const name = document.createElement('span');
+            name.className = 'dashboard-category-name';
+            name.dataset.categoryName = '';
+            name.textContent = category.label;
+            name.title = category.label;
+            const exact = document.createElement('strong');
+            exact.className = 'sr-only';
+            exact.textContent = full;
+            const percent = document.createElement('span');
+            percent.className = 'dashboard-category-share';
+            percent.textContent = share.toFixed(1) + '%';
+            heading.append(dot, name, exact, percent);
+            const bar = document.createElement('div');
+            bar.className = 'dashboard-category-bar';
+            const fill = document.createElement('span');
+            fill.style.width = Math.min(100, Math.max(0, share)) + '%';
+            fill.style.backgroundColor = color;
+            bar.appendChild(fill);
+            row.append(heading, bar);
+            legend.appendChild(row);
+        });
+        const status = document.getElementById('dashboard-category-chart-status');
+        if (total <= 0) {
+            if (dashboardCategoryChart) { dashboardCategoryChart.destroy(); dashboardCategoryChart = undefined; }
+            status.hidden = true;
+            return;
+        }
+        if (typeof Chart === 'undefined') { status.hidden = false; return; }
+        try {
+            if (dashboardCategoryChart) {
+                dashboardCategoryChart.data.labels = categories.map(category => category.label);
+                dashboardCategoryChart.data.datasets[0].data = categories.map(category => Number(category[metric]));
+                dashboardCategoryChart.options = dashboardCategoryChartOptions();
+                dashboardCategoryChart.update();
+            } else {
+                dashboardCategoryChart = new Chart(document.getElementById('dashboardCategoryChart'), {
+                    type: 'doughnut',
+                    data: { labels: categories.map(category => category.label), datasets: [{
+                        data: categories.map(category => Number(category[metric])), backgroundColor: dashboardCategoryColors, borderWidth: 0, hoverOffset: 3,
+                    }] },
+                    options: dashboardCategoryChartOptions(),
+                });
+            }
+            status.hidden = true;
+        } catch (error) {
+            const existing = Chart.getChart(document.getElementById('dashboardCategoryChart'));
+            if (existing) existing.destroy();
+            dashboardCategoryChart = undefined;
+            status.hidden = false;
+        }
+    }
+
+    function initializeDashboardCategories() {
+        document.getElementById('category-period-selector').addEventListener('change', updateDashboardCategory);
+        document.querySelectorAll('[data-category-metric]').forEach(button => button.addEventListener('click', () => {
+            dashboardCategoryMetric = button.dataset.categoryMetric;
+            updateDashboardCategory();
+        }));
+        updateDashboardCategory();
+        new MutationObserver(() => {
+            if (!dashboardCategoryChart) return;
+            dashboardCategoryChart.options = dashboardCategoryChartOptions();
+            dashboardCategoryChart.update('none');
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        initializeDashboardCategories();
+        if (typeof Chart === 'undefined') {
+            document.querySelectorAll('.dashboard-chart-status').forEach(element => { element.hidden = false; });
+            return;
+        }
+        Chart.defaults.font.family = 'Inter, ui-sans-serif, system-ui, sans-serif';
+        const context = document.getElementById('revenueChart').getContext('2d');
+        const salesFill = context.createLinearGradient(0, 0, 0, 330);
+        salesFill.addColorStop(0, 'rgba(8,102,255,.34)');
+        salesFill.addColorStop(1, 'rgba(8,102,255,.025)');
+        const profitFill = context.createLinearGradient(0, 0, 0, 330);
+        profitFill.addColorStop(0, 'rgba(0,165,107,.28)');
+        profitFill.addColorStop(1, 'rgba(0,165,107,.025)');
+        myChart = new Chart(context, {
+            type: 'line',
+            data: { labels: [], datasets: [
+                { label: 'Sales', data: [], borderColor: '#0866ff', backgroundColor: salesFill, fill: true, tension: .32, borderWidth: 2.5, pointRadius: 3.5, pointBorderColor: '#fff', pointBorderWidth: 1.5 },
+                { label: 'Estimated Gross Profit', data: [], borderColor: '#00a56b', backgroundColor: profitFill, fill: true, tension: .32, borderWidth: 2.5, pointRadius: 3.5, pointBorderColor: '#fff', pointBorderWidth: 1.5 },
+            ] },
+            options: dashboardChartOptions(),
+        });
+        updateChartData();
+        dashboardPeakChart = new Chart(document.getElementById('dashboardPeakChart'), {
+            type: 'bar',
+            data: { labels: [], datasets: [{ label: 'Sales revenue', data: [], borderRadius: 4, maxBarThickness: 36 }] },
+            options: dashboardChartOptions(),
+        });
+        showDashboardPeak('daily');
+    });
+</script>
+<script id="dashboard-calendar-script">
+
+(() => {
+    const trigger = document.getElementById('dashboard-calendar');
+    const wrapper = trigger.closest('.dashboard-calendar-wrap');
+    const panel = document.getElementById('dashboard-calendar-panel');
+    const days = document.getElementById('dashboard-calendar-days');
+    const monthLabel = document.getElementById('dashboard-calendar-month');
+    const caption = document.getElementById('dashboard-calendar-date');
+    const iso = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    const parse = value => {
+        const [year, month, day] = value.split('-').map(Number);
+        return new Date(year, month - 1, day, 12);
+    };
+    const today = new Date();
+    let selected = parse(trigger.dataset.date);
+    let visible = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+    const monthFormat = new Intl.DateTimeFormat('en-PH', {month: 'long', year: 'numeric'});
+    const dateFormat = new Intl.DateTimeFormat('en-PH', {month: 'short', day: 'numeric', year: 'numeric'});
+    const fullFormat = new Intl.DateTimeFormat('en-PH', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'});
+    function close(restoreFocus = true) {
+        panel.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) trigger.focus();
+    }
+    function choose(date) {
+        selected = date;
+        trigger.dataset.date = iso(date);
+        caption.textContent = dateFormat.format(date);
+        visible = new Date(date.getFullYear(), date.getMonth(), 1, 12);
+        render();
+        days.querySelector('[aria-pressed="true"]').focus();
+    }
+    function render() {
+        monthLabel.textContent = monthFormat.format(visible);
+        days.replaceChildren();
+        const first = new Date(visible.getFullYear(), visible.getMonth(), 1 - visible.getDay(), 12);
+        const focusDate = selected.getMonth() === visible.getMonth() && selected.getFullYear() === visible.getFullYear() ? iso(selected) : iso(visible);
+        for (let index = 0; index < 42; index++) {
+            const date = new Date(first.getFullYear(), first.getMonth(), first.getDate() + index, 12);
+            const value = iso(date);
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = String(date.getDate());
+            button.dataset.date = value;
+            button.tabIndex = value === focusDate ? 0 : -1;
+            button.setAttribute('aria-label', fullFormat.format(date));
+            button.setAttribute('aria-pressed', String(value === iso(selected)));
+            if (date.getMonth() !== visible.getMonth()) button.classList.add('is-outside');
+            if (value === iso(today)) button.setAttribute('aria-current', 'date');
+            button.addEventListener('click', () => choose(date));
+            days.appendChild(button);
+        }
+    }
+    trigger.addEventListener('click', () => {
+        if (!panel.hidden) { close(); return; }
+        visible = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+        render();
+        panel.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        days.querySelector('[tabindex="0"]').focus();
+    });
+    for (const [id, step] of [['dashboard-calendar-previous', -1], ['dashboard-calendar-next', 1]]) {
+        document.getElementById(id).addEventListener('click', () => {
+            visible = new Date(visible.getFullYear(), visible.getMonth() + step, 1, 12);
+            render();
+        });
+    }
+    wrapper.addEventListener('keydown', event => {
+        if (panel.hidden) return;
+        if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+        if (event.target.parentElement !== days) return;
+        const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+        if (step === undefined) return;
+        event.preventDefault();
+        const date = parse(event.target.dataset.date);
+        date.setDate(date.getDate() + step);
+        visible = new Date(date.getFullYear(), date.getMonth(), 1, 12);
+        render();
+        const next = [...days.children].find(button => button.dataset.date === iso(date));
+        [...days.children].forEach(button => { button.tabIndex = -1; });
+        next.tabIndex = 0;
+        next.focus();
+    });
+    document.addEventListener('pointerdown', event => {
+        if (!panel.hidden && !wrapper.contains(event.target)) close(false);
+    });
+})();
+</script>
+<script id="dashboard-live-clock-script">
+(() => {
+    const key = '__kensDashboardClock';
+    window[key]?.dispose();
+    const root = document.getElementById('dashboard-live-clock');
+    if (!root) return;
+    const time = root.querySelector('time');
+    const formatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit',
+        second: '2-digit', hour12: true,
+    });
+    let interval = null;
+    function update() {
+        const now = new Date();
+        time.textContent = formatter.format(now);
+        time.dateTime = now.toISOString();
+    }
+    function stop() {
+        if (interval !== null) clearInterval(interval);
+        interval = null;
+    }
+    function start() {
+        if (!root.isConnected || interval !== null) return;
+        update();
+        interval = setInterval(update, 1000);
+    }
+    const observer = new MutationObserver(() => {
+        if (!root.isConnected) dispose();
+    });
+    function dispose() {
+        stop();
+        observer.disconnect();
+        window.removeEventListener('pagehide', stop);
+        window.removeEventListener('pageshow', start);
+        if (window[key]?.dispose === dispose) delete window[key];
+    }
+    window[key] = { dispose };
+    window.addEventListener('pagehide', stop);
+    window.addEventListener('pageshow', start);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    start();
+})();
 </script>
 @endsection

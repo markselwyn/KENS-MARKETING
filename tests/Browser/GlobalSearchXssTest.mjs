@@ -392,7 +392,7 @@ try {
         assert.deepEqual(classes, ['p-6 text-center text-gray-500', 'fa-solid fa-magnifying-glass text-2xl mb-2 text-gray-300', 'text-sm font-medium']);
     });
 
-    await check('the actual 300 ms input debounce, encoding and dropdown behaviour still work', async () => {
+    await check('the actual 250 ms input debounce, encoding and dropdown behaviour still work', async () => {
         await evaluate(data => {
             window.__fetchCalls = [];
             window.__fetchData = data;
@@ -442,7 +442,7 @@ try {
             document.querySelectorAll('#search-results a').forEach(link => link.click());
             return clicked;
         });
-        assert.deepEqual(destinations, ['/inventory?search=' + encodeURIComponent(normalData().products[0].product_name), '/sales', '/reports/archive/11/view', '/reports/archive/12/download']);
+        assert.deepEqual(destinations, ['/inventory?search=' + encodeURIComponent(normalData().products[0].product_name), '/sales?search=RC-00007', '/reports/archive/11/view', '/reports/archive/12/download']);
     });
 
     for (const role of ['admin', 'staff', 'manager']) {

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class TrackUserActivity
 {
@@ -12,6 +13,12 @@ class TrackUserActivity
     {
         if (Auth::check()) {
             $user = Auth::user();
+
+            // Reject this price-changing action before activity tracking can write
+            // timestamps or a suspension audit for an unauthorized request.
+            if ($request->routeIs('dss.apply-discount')) {
+                Gate::authorize('apply-dss-discount');
+            }
 
             // 1. INSTANT KICK-OUT: If an Admin revokes access while the user is actively logged in
             if (!$user->is_approved && $user->role !== 'admin') {

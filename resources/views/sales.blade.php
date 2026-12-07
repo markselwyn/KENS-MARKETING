@@ -39,8 +39,8 @@
 
     /* Keep the searchable product dropdown consistent with application dark mode. */
     .dark .select2-container .select2-selection--single {
-        background-color: #1e293b !important;
-        border-color: #475569 !important;
+        background-color: #1b1d22 !important;
+        border-color: #3b3f49 !important;
     }
     .dark .select2-container--default.select2-container--focus .select2-selection--single,
     .dark .select2-container--default.select2-container--open .select2-selection--single {
@@ -61,23 +61,23 @@
     }
     .dark .select2-dropdown,
     .dark .select2-search--dropdown {
-        background-color: #0f172a !important;
-        border-color: #475569 !important;
+        background-color: #141518 !important;
+        border-color: #3b3f49 !important;
     }
     .dark .select2-search--dropdown .select2-search__field {
-        background-color: #1e293b !important;
-        border-color: #475569 !important;
+        background-color: #1b1d22 !important;
+        border-color: #3b3f49 !important;
         color: #f8fafc !important;
     }
     .dark .select2-results__options {
-        background-color: #0f172a !important;
+        background-color: #141518 !important;
     }
     .dark .select2-container--default .select2-results__option {
-        background-color: #0f172a !important;
+        background-color: #141518 !important;
         color: #e2e8f0 !important;
     }
     .dark .select2-container--default .select2-results__option[aria-selected="true"] {
-        background-color: #1e3a8a !important;
+        background-color: #23375b !important;
         color: #dbeafe !important;
     }
     .dark .select2-container--default .select2-results__option--highlighted[aria-selected] {
@@ -92,11 +92,154 @@
     .locked-table-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 </style>
 
-<div class="space-y-6">
+<div class="sales-overview space-y-6">
     
-    <div class="animate-fade-in mb-6">
-        <p class="text-gray-500 text-sm">Manage and track your daily transactions.</p>
+    <div class="sales-heading animate-fade-in mb-6">
+        <div>
+            <h1>Sales Management</h1>
+            <p class="text-gray-500 text-sm">Manage and track your daily transactions.</p>
+            @if($salesImportReady && $salesImportAdmin && $demoContext)
+                <p class="mt-1 text-xs font-semibold text-navy-700">
+                    SIMULATED DEMO DATA ONLY · Excluded from business Dashboard, Reports, and DSS totals.
+                    <a href="{{ route('sales.index') }}" class="underline">View business sales</a>
+                </p>
+            @endif
+        </div>
+        <button type="button" id="sales-import-button" class="sales-import-button" @disabled(!$salesImportReady || !$salesImportAdmin) aria-disabled="{{ (!$salesImportReady || !$salesImportAdmin) ? 'true' : 'false' }}" title="{{ !$salesImportAdmin ? 'Administrator access required' : (!$salesImportReady ? 'Database update required before importing' : 'Import historical sales') }}">
+            <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+            <span>Import Sales</span>
+        </button>
     </div>
+
+    @if($salesImportReady && $salesImportAdmin)
+    <div id="sales-import-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="sales-import-title">
+        <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
+                <div>
+                    <h2 id="sales-import-title" class="text-xl font-bold text-navy-900">Import Historical Sales</h2>
+                    <p class="text-sm text-gray-500">Preview recorded transactions before saving. Current inventory will not change.</p>
+                </div>
+                <button type="button" id="sales-import-close" class="rounded-lg px-3 py-2 text-gray-500 hover:bg-gray-100" aria-label="Close import window">&times;</button>
+            </div>
+            <div class="space-y-4 p-6">
+                @if($errors->has('sales_file'))
+                    <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{{ $errors->first('sales_file') }}</p>
+                @endif
+                @if($errors->has('data_origin'))
+                    <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{{ $errors->first('data_origin') }}</p>
+                @endif
+                @if(!$salesImportPreview)
+                <form action="{{ route('sales.import.preview') }}" method="POST" enctype="multipart/form-data" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    @csrf
+                    <div class="min-w-0 flex-1">
+                        <label for="historical-sales-file" class="mb-1 block text-sm font-medium text-gray-700">Sales ledger (.xlsx or .csv)</label>
+                        <input id="historical-sales-file" name="sales_file" type="file" accept=".xlsx,.csv" required class="block w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-sm text-gray-700">
+                    </div>
+                    <input type="hidden" name="data_origin" value="historical_import">
+                    <button type="submit" class="rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white">Preview File</button>
+                </form>
+                <p class="text-xs text-gray-500">Required columns: Receipt No | Date | Product | Qty | Total Amount (PHP). Product names must match one inventory product. Dates without times stay date-only.</p>
+                @endif
+                @if($salesImportPreview)
+                    <div class="border-t border-gray-100 pt-4">
+                        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="font-semibold text-navy-900">Preview: {{ $salesImportPreview['file_name'] }}</h3>
+                            <span class="text-xs font-semibold text-navy-700">{{ $salesImportPreview['data_origin'] === \App\Models\Sale::DEMO_SOURCE ? 'SIMULATED DEMO DATA — excluded from business totals' : 'Verified historical records' }}</span>
+                            <span class="text-xs text-gray-500">{{ count($salesImportPreview['rows']) }} rows · {{ collect($salesImportPreview['rows'])->where('status', 'new')->count() }} new · {{ collect($salesImportPreview['rows'])->where('status', 'already imported')->count() }} already imported · {{ $salesImportPreview['unresolved'] }} need selection</span>
+                        </div>
+                        @if($salesImportPreview['errors'])
+                            <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{{ implode(' ', array_slice($salesImportPreview['errors'], 0, 10)) }}</p>
+                        @endif
+                        @if($salesImportPreview['stale'])
+                            <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" role="alert">This preview is no longer current. Choose Change File and preview again.</p>
+                        @endif
+                        <div class="max-h-64 overflow-auto rounded-lg border border-gray-200">
+                            <table class="min-w-full text-left text-xs">
+                                <thead class="sticky top-0 bg-gray-50 text-navy-900"><tr><th class="p-2">Receipt</th><th class="p-2">Date</th><th class="p-2">Product</th><th class="p-2">Qty</th><th class="p-2">Total</th><th class="p-2">Status</th></tr></thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    @foreach($salesImportPreview['rows'] as $row)
+                                        <tr><td class="p-2">{{ $row['receipt'] }}</td><td class="p-2">{{ $row['date'] }}</td><td class="p-2">{{ $row['product'] }}</td><td class="p-2">{{ $row['quantity'] }}</td><td class="p-2">₱{{ number_format((float) $row['amount'], 2) }}</td><td class="p-2">{{ $row['status'] }}@if($row['product_id']) · ID {{ $row['product_id'] }}@endif</td></tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @if($salesImportPreview['needs_resolution'] && !$salesImportPreview['stale'] && $salesImportPreview['ambiguities'])
+                            <form action="{{ route('sales.import.resolve') }}" method="POST" class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                                @csrf
+                                <input type="hidden" name="preview_token" value="{{ $salesImportPreview['token'] }}">
+                                <h4 class="text-sm font-semibold text-navy-900">Choose an inventory product for each ambiguous row</h4>
+                                <p class="mt-1 text-xs text-gray-600">Match each receipt to its actual product. Current prices and stock are shown only to help identify inventory records; imported amounts will stay unchanged.</p>
+                                <div class="mt-3 max-h-56 space-y-3 overflow-y-auto">
+                                    @foreach($salesImportPreview['rows'] as $row)
+                                        @if(isset($salesImportPreview['ambiguities'][(string) $row['line']]))
+                                            <div class="rounded-lg border border-blue-100 bg-white p-3">
+                                                <label for="import-choice-{{ $row['line'] }}" class="block text-xs font-semibold text-navy-900">Excel row {{ $row['line'] }} · {{ $row['receipt'] }} · {{ $row['date'] }} · {{ $row['product'] }} · Qty {{ $row['quantity'] }} · ₱{{ number_format((float) $row['amount'], 2) }}</label>
+                                                <select id="import-choice-{{ $row['line'] }}" name="choices[{{ $row['line'] }}]" required class="mt-2 w-full rounded-lg border border-gray-200 bg-white p-2 text-xs text-navy-900">
+                                                    <option value="">Select inventory product</option>
+                                                    @foreach($salesImportPreview['ambiguities'][(string) $row['line']] as $candidate)
+                                                        <option value="{{ $candidate['id'] }}">ID {{ $candidate['id'] }} · {{ $candidate['sku'] }} · {{ $candidate['product_name'] }} · {{ $candidate['category'] }} · Current price ₱{{ number_format((float) $candidate['unit_price'], 2) }} · Stock {{ $candidate['in_stock'] }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                        @endif
+                                    @endforeach
+                                </div>
+                                <button type="submit" class="mt-3 rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white">Apply Product Matches</button>
+                            </form>
+                        @endif
+                        @if($salesImportPreview['overlap_count'])
+                            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
+                                <strong>{{ $salesImportPreview['overlap_count'] }} possible regular-sale overlap(s).</strong> These are warnings, not automatic duplicates. Review the receipts before confirming.
+                                @foreach($salesImportPreview['rows'] as $row)
+                                    @if($row['regular_overlaps'])
+                                        <p class="mt-1">Excel row {{ $row['line'] }} ({{ $row['receipt'] }}) may match regular sale {{ implode(', ', $row['regular_overlaps']) }}: same date, product, quantity and amount.</p>
+                                    @endif
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+                            <form action="{{ route('sales.import.reset') }}" method="POST" class="mr-auto">
+                                @csrf
+                                <input type="hidden" name="intent" value="change">
+                                <button type="submit" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-navy-900">Change File</button>
+                            </form>
+                            <form id="sales-import-cancel-form" action="{{ route('sales.import.reset') }}" method="POST">
+                                @csrf
+                                <input type="hidden" name="intent" value="cancel">
+                                <button type="submit" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-navy-900">Cancel</button>
+                            </form>
+                            @if(!$salesImportPreview['errors'] && !$salesImportPreview['stale'] && !$salesImportPreview['needs_resolution'] && !$salesImportPreview['unresolved'])
+                                <button type="button" id="sales-import-review-button" class="rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white">Confirm Import</button>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+    @if($salesImportPreview && !$salesImportPreview['errors'] && !$salesImportPreview['stale'] && !$salesImportPreview['needs_resolution'] && !$salesImportPreview['unresolved'])
+    <div id="sales-import-confirm-dialog" class="hidden fixed inset-0 z-[60] items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="sales-import-confirm-title">
+        <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
+            <h3 id="sales-import-confirm-title" class="text-xl font-bold text-navy-900">Confirm historical sales import</h3>
+            <p class="mt-2 text-sm text-gray-600">Review this file before saving its recorded sales.</p>
+            <dl class="mt-4 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
+                <div><dt class="font-semibold text-gray-600">File</dt><dd class="break-all text-navy-900">{{ $salesImportPreview['file_name'] }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="font-semibold text-gray-600">New records</dt><dd class="font-semibold text-navy-900">{{ $salesImportPreview['summary']['new_count'] }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="font-semibold text-gray-600">Recorded amount</dt><dd class="font-semibold text-navy-900">₱{{ $salesImportPreview['summary']['formatted_amount'] }}</dd></div>
+            </dl>
+            <form id="sales-import-confirm-form" action="{{ route('sales.import.confirm') }}" method="POST" class="mt-6 flex flex-wrap justify-end gap-2">
+                @csrf
+                <input type="hidden" name="preview_token" value="{{ $salesImportPreview['token'] }}">
+                @if($salesImportPreview['overlap_count'])
+                    <label class="flex w-full items-start gap-2 text-xs text-amber-900"><input type="checkbox" name="reviewed_overlaps" value="1" required class="mt-0.5">I reviewed the {{ $salesImportPreview['overlap_count'] }} possible regular-sale overlap(s). These may be independent transactions.</label>
+                @endif
+                <button type="button" id="sales-import-confirm-back" class="rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-navy-900">Back</button>
+                <button type="submit" id="sales-import-final-submit" class="rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white">Final Confirm Import</button>
+            </form>
+        </div>
+    </div>
+    @endif
+    @endif
 
     <!-- ========================================== -->
     <!-- MINIMALIST TOAST NOTIFICATIONS             -->
@@ -126,11 +269,10 @@
     @endif
     <!-- ========================================== -->
     
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
+    <div class="sales-kpis grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
+        <div class="sales-card sales-kpi bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-blue-50 p-2 rounded-lg text-blue-600"><i class="fa-solid fa-calendar-day"></i></div>
                     <h3 class="font-medium text-gray-500 text-sm">Today's Sales</h3>
                 </div>
             </div>
@@ -138,10 +280,9 @@
             <p class="text-xs text-gray-400 mt-2">Live total for today</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
+        <div class="sales-card sales-kpi bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-indigo-50 p-2 rounded-lg text-indigo-600"><i class="fa-solid fa-calendar-week"></i></div>
                     <h3 class="font-medium text-gray-500 text-sm">This Week</h3>
                 </div>
             </div>
@@ -149,10 +290,9 @@
             <p class="text-xs text-gray-400 mt-2">Current week accumulated</p>
         </div>
 
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
+        <div class="sales-card sales-kpi bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-purple-50 p-2 rounded-lg text-purple-600"><i class="fa-solid fa-calendar-days"></i></div>
                     <h3 class="font-medium text-gray-500 text-sm">This Month</h3>
                 </div>
             </div>
@@ -163,28 +303,24 @@
         <!-- ========================================== -->
         <!-- DYNAMIC WEEKEND FORECAST CARD              -->
         <!-- ========================================== -->
-        <div class="bg-gradient-to-br from-navy-900 to-navy-700 rounded-2xl p-6 shadow-sm border border-navy-700 text-white hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden group">
-            <div class="absolute right-0 top-0 opacity-10 transform translate-x-2 -translate-y-2 group-hover:scale-110 transition-transform duration-500">
-                <i class="fa-solid fa-wand-magic-sparkles text-8xl"></i>
-            </div>
+        <div class="sales-card sales-kpi sales-forecast bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-white/20 p-2 rounded-lg text-yellow-300"><i class="fa-solid fa-chart-line"></i></div>
-                    <h3 class="font-medium text-blue-100 text-sm"> Weekend Forecast</h3>
+                    <h3 class="font-medium text-gray-500 text-sm">Weekend Forecast</h3>
                 </div>
             </div>
-            <h2 class="text-3xl font-bold tracking-tight mb-2">{{ $forecastValue }}</h2>
-            <p class="text-xs text-gray-300 leading-relaxed">{{ $forecastText }}</p>
+            <h2 class="text-3xl font-bold text-gray-800 tracking-tight">{{ $forecastValue }}</h2>
+            <p class="text-xs text-gray-400 mt-2">{{ $forecastTitle === 'Insufficient Data' ? 'Insufficient sales history' : 'Estimated weekend sales' }}</p>
         </div>
         <!-- ========================================== -->
 
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 animate-fade-in delay-100">
+    <div class="sales-workspace grid grid-cols-1 lg:grid-cols-4 gap-6 animate-fade-in delay-100">
         <!-- ========================================== -->
         <!-- LIVE POS FORM                              -->
         <!-- ========================================== -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden lg:col-span-1 flex flex-col">
+        <div class="sales-card sales-entry bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden lg:col-span-1 flex flex-col">
             <div class="bg-navy-900 text-white p-4 border-b border-navy-700">
                 <h2 class="text-md font-semibold flex items-center gap-2">
                     <i class="fa-solid fa-cart-plus"></i> Record Sale
@@ -221,58 +357,17 @@
                     </div>
                 </div>
                 <div class="pt-2 mt-4">
-                    <button type="submit" class="w-full bg-navy-900 text-white text-sm font-medium py-2.5 rounded-lg hover:bg-navy-700 hover:shadow-lg transition-all duration-200 flex justify-center items-center gap-2">
+                    <button type="submit" class="sales-process-button w-full text-white text-sm font-medium py-2.5 rounded-lg hover:shadow-lg transition-all duration-200 flex justify-center items-center gap-2">
                         <i class="fa-solid fa-check"></i> Process Sale
                     </button>
                 </div>
             </form>
         </div>
 
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 lg:col-span-2 flex flex-col hover:shadow-lg transition-shadow duration-300">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-md font-semibold text-gray-800">Peak Hour Tracer</h2>
-                <div class="flex gap-2 bg-gray-100 p-1 rounded-lg">
-                    <button type="button" id="dailyPeakButton" class="px-3 py-1 text-xs font-medium bg-white text-navy-900 rounded-md shadow-sm transition-colors" aria-pressed="true">Daily</button>
-                    <button type="button" id="weeklyPeakButton" class="px-3 py-1 text-xs font-medium text-gray-500 hover:text-gray-700 rounded-md transition-colors" aria-pressed="false">Weekly</button>
-                </div>
-            </div>
-            <div class="relative flex-1 w-full min-h-[200px]">
-                <canvas id="salesVelocityChart"></canvas>
-            </div>
-        </div>
-
-        <!-- ========================================== -->
-        <!-- LIVE TOP SELLERS                           -->
-        <!-- ========================================== -->
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 lg:col-span-1 flex flex-col">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-md font-semibold text-gray-800">Top Sellers</h2>
-                <span class="text-xs text-green-600 bg-green-50 px-2 py-1 rounded font-medium">This Week</span>
-            </div>
-            <div class="space-y-4 flex-1">
-                @forelse($topSellers as $index => $seller)
-                    <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded bg-navy-50 text-navy-900 font-bold flex items-center justify-center text-xs">
-                            {{ $index + 1 }}
-                        </div>
-                        <div class="flex-1">
-                            <h4 class="text-sm font-semibold text-gray-800 line-clamp-1">{{ $seller->product->product_name ?? 'Unknown Item' }}</h4>
-                            <p class="text-xs text-gray-500">{{ $seller->total_qty }} units sold</p>
-                        </div>
-                        <div class="text-sm font-bold text-gray-900">₱{{ number_format($seller->total_revenue, 0) }}</div>
-                    </div>
-                @empty
-                    <div class="text-center text-gray-400 text-xs py-4">No sales recorded this week.</div>
-                @endforelse
-            </div>
-            <a href="{{ route('inventory.index') }}" class="mt-4 text-center text-xs text-navy-700 font-medium hover:underline block">View Full Inventory &rarr;</a>
-        </div>
-    </div>
-
     <!-- ========================================== -->
     <!-- LIVE SALES LEDGER TABLE                    -->
     <!-- ========================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in delay-200">
+    <div class="sales-card sales-ledger bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in delay-200">
         
         <!-- HEADER & SEARCH ARE COMPLETELY ISOLATED OUTSIDE THE REFRESH ZONE -->
         <div class="p-5 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white">
@@ -291,6 +386,7 @@
             
             <!-- MODERN UNIFIED SEARCH BAR (Fixed Action Route to prevent URL stacking) -->
             <form action="{{ route('sales.index') }}" id="salesFilterForm" class="w-full md:w-auto relative" onsubmit="event.preventDefault(); applyAjaxFilter();">
+                @if($demoContext)<input type="hidden" name="sales_context" value="demo">@endif
                 <div class="relative flex items-center w-full sm:w-80">
                     <i class="fa-solid fa-search absolute left-3 text-gray-400 text-xs"></i>
                     
@@ -312,7 +408,7 @@
         
         <!-- ONLY THIS SECTION GETS REPLACED BY AJAX -->
         <div id="sales-table-results">
-            <div class="overflow-x-auto overflow-y-auto locked-table-scroll" style="height: 700px;">
+            <div class="overflow-x-auto locked-table-scroll">
                 <table class="w-full text-sm text-left text-gray-500 relative">
                     <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0 z-10 shadow-sm border-b border-gray-200">
                         <tr>
@@ -326,15 +422,16 @@
                     <tbody class="divide-y divide-gray-100">
                         @forelse($recentSales as $sale)
                         <tr class="bg-white hover:bg-gray-50 transition-colors duration-200">
-                            <td class="px-6 py-4 font-medium text-navy-700">#RC-{{ str_pad($sale->id, 5, '0', STR_PAD_LEFT) }}</td>
-                            <td class="px-6 py-4 text-xs">{{ $sale->created_at->format('M d, Y') }} <br> <span class="text-gray-400">{{ $sale->created_at->format('h:i A') }}</span></td>
-                            <td class="px-6 py-4 text-gray-900 font-medium">{{ $sale->customer_name ?? 'Walk-in' }}</td>
-                            <td class="px-6 py-4 text-xs font-bold">{{ $sale->quantity_sold }}x <span class="font-normal">{{ $sale->product->product_name ?? 'Deleted Item' }}</span></td>
+                            <td class="px-6 py-4 font-medium text-navy-700" title="#{{ $sale->receipt_reference }}">#{{ $sale->receipt_reference }}</td>
+                            <td class="px-6 py-4 text-xs">{{ $sale->created_at->format('M d, Y') }} @if($sale->has_recorded_time)<br> <span class="text-gray-400">{{ $sale->created_at->format('h:i A') }}</span>@endif</td>
+                            <td class="px-6 py-4 text-gray-900 font-medium" title="{{ $sale->customer_name ?? 'Walk-in' }}">{{ $sale->customer_name ?? 'Walk-in' }}</td>
+                            @php($ledgerProductName = $sale->import_product_name ?: ($sale->product?->product_name ?? 'Unknown Item'))
+                            <td class="px-6 py-4 text-xs font-bold"><span class="sales-product-label {{ mb_strlen($ledgerProductName) > 30 ? 'is-long' : '' }}" title="{{ $sale->quantity_sold }}x {{ $ledgerProductName }}">{{ $sale->quantity_sold }}x <span class="font-normal">{{ $ledgerProductName }}</span></span></td>
                             <td class="px-6 py-4 font-bold text-green-600 text-right">₱{{ number_format($sale->total_amount, 2) }}</td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-gray-500">
+                            <td colspan="5" class="sales-ledger-empty px-6 py-12 text-center text-gray-500">
                                 @if(request('search'))
                                     No sales transactions found matching "{{ request('search') }}".
                                 @else
@@ -343,6 +440,9 @@
                             </td>
                         </tr>
                         @endforelse
+                        @for($slot = max(1, $recentSales->count()); $slot < 5; $slot++)
+                            <tr class="sales-ledger-placeholder" aria-hidden="true"><td colspan="5">&nbsp;</td></tr>
+                        @endfor
                     </tbody>
                 </table>
             </div>
@@ -362,13 +462,92 @@
         </div>
         <!-- END AJAX REPLACEMENT SECTION -->
     </div>
+        <!-- ========================================== -->
+        <!-- LIVE TOP SELLERS                           -->
+        <!-- ========================================== -->
+        <div class="sales-card sales-sellers bg-white rounded-2xl p-5 shadow-sm border border-gray-100 lg:col-span-1 flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-md font-semibold text-gray-800">Top Sellers</h2>
+                <span class="text-xs text-green-600 bg-green-50 px-2 py-1 rounded font-medium">This Week</span>
+            </div>
+            <div class="space-y-4 flex-1">
+                @forelse($topSellers as $index => $seller)
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded bg-navy-50 text-navy-900 font-bold flex items-center justify-center text-xs">
+                            {{ $index + 1 }}
+                        </div>
+                        <div class="flex-1 sales-seller-details">
+                            <h4 class="text-sm font-semibold text-gray-800 line-clamp-1" title="{{ $seller->product->product_name ?? 'Unknown Item' }}">{{ $seller->product->product_name ?? 'Unknown Item' }}</h4>
+                            <p class="text-xs text-gray-500">{{ $seller->total_qty }} units sold</p>
+                        </div>
+                        <div class="text-sm font-bold text-gray-900">₱{{ number_format($seller->total_revenue, 0) }}</div>
+                    </div>
+                @empty
+                    <div class="sales-sellers-empty text-center text-gray-400 text-xs py-4">No sales recorded this week.</div>
+                @endforelse
+            </div>
+            <a href="{{ route('inventory.index') }}" class="mt-4 text-center text-xs text-navy-700 font-medium hover:underline block">View Full Inventory &rarr;</a>
+        </div>
+    </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
 <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const modal = document.getElementById('sales-import-modal');
+        const open = document.getElementById('sales-import-button');
+        const close = document.getElementById('sales-import-close');
+        if (!modal || !open || !close) return;
+        const cancelForm = document.getElementById('sales-import-cancel-form');
+        const reviewButton = document.getElementById('sales-import-review-button');
+        const confirmDialog = document.getElementById('sales-import-confirm-dialog');
+        const confirmBack = document.getElementById('sales-import-confirm-back');
+        const confirmForm = document.getElementById('sales-import-confirm-form');
+        const finalSubmit = document.getElementById('sales-import-final-submit');
+        let cancelling = false;
+        let submitting = false;
+        const show = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); close.focus(); };
+        const hide = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); open.focus(); };
+        const hideConfirmation = () => {
+            if (!confirmDialog) return;
+            confirmDialog.classList.add('hidden');
+            confirmDialog.classList.remove('flex');
+            reviewButton?.focus();
+        };
+        const cancel = () => {
+            if (!cancelForm) { hide(); return; }
+            if (cancelling) return;
+            cancelling = true;
+            cancelForm.requestSubmit();
+        };
+        open.addEventListener('click', show);
+        close.addEventListener('click', cancel);
+        modal.addEventListener('click', event => { if (event.target === modal) cancel(); });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            if (confirmDialog && !confirmDialog.classList.contains('hidden')) hideConfirmation();
+            else if (!modal.classList.contains('hidden')) cancel();
+        });
+        reviewButton?.addEventListener('click', () => {
+            confirmDialog.classList.remove('hidden');
+            confirmDialog.classList.add('flex');
+            confirmBack.focus();
+        });
+        confirmBack?.addEventListener('click', hideConfirmation);
+        confirmDialog?.addEventListener('click', event => {
+            if (event.target === confirmDialog) hideConfirmation();
+        });
+        confirmForm?.addEventListener('submit', event => {
+            if (submitting) { event.preventDefault(); return; }
+            submitting = true;
+            finalSubmit.disabled = true;
+            finalSubmit.textContent = 'Importing...';
+            confirmBack.disabled = true;
+        });
+        @if(session('sales_import_open')) show(); @endif
+    });
     // --- INITIALIZE SEARCHABLE DROPDOWN ---
     $(document).ready(function() {
         $('.searchable-select').select2({
@@ -432,79 +611,17 @@
         }
     }
 
-    document.addEventListener("DOMContentLoaded", function() {
-        const ctx = document.getElementById('salesVelocityChart').getContext('2d');
-        const liveChartData = @json($chartData);
-        const weeklyChartData = @json($weeklyChartData);
-        const dailyLabels = ['8 AM', '10 AM', '12 PM', '2 PM', '4 PM', '6 PM'];
-        const weeklyLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-        const salesVelocityChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: dailyLabels,
-                datasets: [{
-                    label: 'Sales Vol (₱)',
-                    data: liveChartData, 
-                    borderColor: '#17507E',
-                    backgroundColor: 'rgba(23, 80, 126, 0.1)',
-                    borderWidth: 3,
-                    tension: 0.4,
-                    fill: true,
-                    pointBackgroundColor: '#012C55',
-                    pointBorderColor: '#fff',
-                    pointBorderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                animation: { duration: 1000, easing: 'easeOutQuart' },
-                plugins: { legend: { display: false }, tooltip: { backgroundColor: '#012C55', padding: 12, cornerRadius: 8 } },
-                scales: {
-                    y: { beginAtZero: true, grid: { color: '#f3f4f6', drawBorder: false }, border: { display: false }, ticks: { color: '#9ca3af', font: { family: 'Inter' }, maxTicksLimit: 6 } },
-                    x: { grid: { display: false }, border: { display: false }, ticks: { color: '#6b7280', font: { family: 'Inter' } } }
-                }
-            }
-        });
-
-        const dailyButton = document.getElementById('dailyPeakButton');
-        const weeklyButton = document.getElementById('weeklyPeakButton');
-
-        function showPeakTracerPeriod(period) {
-            const showingDaily = period === 'daily';
-            salesVelocityChart.data.labels = showingDaily ? dailyLabels : weeklyLabels;
-            salesVelocityChart.data.datasets[0].data = showingDaily ? liveChartData : weeklyChartData;
-            salesVelocityChart.data.datasets[0].label = showingDaily ? 'Daily Sales Volume' : 'Weekly Sales Volume';
-            salesVelocityChart.update();
-
-            dailyButton.classList.toggle('bg-white', showingDaily);
-            dailyButton.classList.toggle('text-navy-900', showingDaily);
-            dailyButton.classList.toggle('shadow-sm', showingDaily);
-            dailyButton.classList.toggle('text-gray-500', !showingDaily);
-            weeklyButton.classList.toggle('bg-white', !showingDaily);
-            weeklyButton.classList.toggle('text-navy-900', !showingDaily);
-            weeklyButton.classList.toggle('shadow-sm', !showingDaily);
-            weeklyButton.classList.toggle('text-gray-500', showingDaily);
-            dailyButton.setAttribute('aria-pressed', showingDaily ? 'true' : 'false');
-            weeklyButton.setAttribute('aria-pressed', showingDaily ? 'false' : 'true');
-        }
-
-        dailyButton.addEventListener('click', () => showPeakTracerPeriod('daily'));
-        weeklyButton.addEventListener('click', () => showPeakTracerPeriod('weekly'));
-    });
-
     // --- TRUE BULLETPROOF DOM ISOLATION AJAX ---
     let currentFetchId = 0; 
     let currentAbortController = null;
+    let currentFetchUrl = null;
 
     function performAjaxFetch(url) {
         const tableContainer = document.getElementById('sales-table-results');
         const headerCount = document.getElementById('sales-header-count');
         
         if(!tableContainer) return;
+        if (currentFetchUrl === url) return;
         
         const fetchId = ++currentFetchId;
         
@@ -512,17 +629,23 @@
             currentAbortController.abort();
         }
         currentAbortController = new AbortController();
+        currentFetchUrl = url;
         
         tableContainer.style.opacity = '0.5';
         tableContainer.style.transition = 'opacity 0.2s ease-in-out';
+        tableContainer.setAttribute('aria-busy', 'true');
         
         fetch(url, { signal: currentAbortController.signal })
-            .then(response => response.text())
+            .then(response => {
+                if (!response.ok) throw new Error('Sales ledger is unavailable.');
+                return response.text();
+            })
             .then(html => {
                 if (fetchId !== currentFetchId) return;
 
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(html, 'text/html');
+                if (!doc.getElementById('sales-table-results')) throw new Error('Sales ledger response is invalid.');
                 
                 // UPDATE TABLE & RECORD COUNT (LEAVING THE SEARCH BAR UNTOUCHED)
                 tableContainer.innerHTML = doc.getElementById('sales-table-results').innerHTML;
@@ -530,13 +653,18 @@
                     headerCount.innerHTML = doc.getElementById('sales-header-count').innerHTML;
                 }
                 
-                tableContainer.style.opacity = '1';
                 window.history.pushState({}, '', url);
             })
             .catch(error => {
-                tableContainer.style.opacity = '1'; 
                 if (error.name !== 'AbortError') {
                     console.error("AJAX Error:", error);
+                }
+            }).finally(() => {
+                if (fetchId === currentFetchId) {
+                    currentFetchUrl = null;
+                    currentAbortController = null;
+                    tableContainer.style.opacity = '1';
+                    tableContainer.removeAttribute('aria-busy');
                 }
             });
     }
@@ -591,5 +719,22 @@
             });
         }
     });
+</script>
+<script id="sales-sellers-size-script">
+document.addEventListener('DOMContentLoaded', () => {
+    const ledger = document.querySelector('.sales-ledger');
+    const sellers = document.querySelector('.sales-sellers');
+    if (!ledger || !sellers) return;
+    const desktop = window.matchMedia('(min-width: 1281px)');
+    const align = () => {
+        // A minimum keeps all five products accessible if text needs more room.
+        sellers.style.minHeight = desktop.matches ? ledger.getBoundingClientRect().height + 'px' : '';
+    };
+    const observer = new ResizeObserver(align);
+    observer.observe(ledger);
+    desktop.addEventListener('change', align);
+    align();
+    window.addEventListener('beforeunload', () => observer.disconnect(), {once: true});
+});
 </script>
 @endsection

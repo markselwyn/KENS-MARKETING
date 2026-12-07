@@ -188,6 +188,13 @@ class SystemActivityAuditTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.security', ['period' => '7_days', 'page' => 2]))
             ->assertOk()
+            ->assertSee('Recent audit action 100.')
+            ->assertDontSee('Recent audit action 1.')
+            ->assertDontSee('Activity older than seven days.');
+
+        $this->actingAs($admin)
+            ->get(route('admin.security', ['period' => '7_days', 'page' => 21]))
+            ->assertOk()
             ->assertSee('Recent audit action 1.')
             ->assertDontSee('Activity older than seven days.');
     }
@@ -209,7 +216,7 @@ class SystemActivityAuditTest extends TestCase
             ->assertDontSee('Apply Filters');
     }
 
-    public function test_account_management_card_is_sticky_on_desktop(): void
+    public function test_account_management_and_audit_cards_keep_the_existing_grid(): void
     {
         $admin = User::factory()->create([
             'role' => 'admin',
@@ -219,7 +226,9 @@ class SystemActivityAuditTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.security'))
             ->assertOk()
-            ->assertSee('class="lg:col-span-1 lg:sticky lg:top-6 lg:self-start"', false);
+            ->assertSee('class="security-grid"', false)
+            ->assertSee('class="security-accounts"', false)
+            ->assertSee('class="security-activity"', false);
     }
 
     private function product(): Product

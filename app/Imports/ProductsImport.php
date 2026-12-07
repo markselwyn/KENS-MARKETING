@@ -82,8 +82,7 @@ class SheetImport implements ToCollection, WithHeadingRow
             // 4. Save to Database
             // FIX: We now search by SKU instead of Product Name! 
             // If the SKU exists, it updates the stock/name. If it doesn't, it creates a new row.
-            $alreadyExists = Product::where('sku', $sku)->exists();
-
+            $existing = Product::where('sku', $sku)->first();
             Product::updateOrCreate(
                 ['sku' => $sku], // <-- SEARCH CRITERIA
                 [
@@ -97,7 +96,7 @@ class SheetImport implements ToCollection, WithHeadingRow
             );
 
             $this->summary->processed++;
-            $alreadyExists ? $this->summary->updated++ : $this->summary->created++;
+            $existing ? $this->summary->updated++ : $this->summary->created++;
 
             if (count($this->summary->skus) < 50) {
                 $this->summary->skus[] = $sku;

@@ -8,6 +8,9 @@ use App\Models\Sale;
 use Carbon\Carbon; 
 use Illuminate\Support\Facades\DB; 
 use App\Support\SystemAudit;
+use App\Support\HistoricalSalesImport;
+use App\Support\SalesReceiptNumbers;
+use Illuminate\Support\Facades\Schema;
 
 class SalesController extends Controller
 {
@@ -16,15 +19,47 @@ class SalesController extends Controller
      */
     public function index(Request $request)
     {
+        $demoContext = $request->query('sales_context') === 'demo';
+        if ($demoContext) {
+            $user = $request->user();
+            abort_unless($user && strtolower(trim((string) $user->role)) === 'admin'
+                && $user->is_approved && $user->revoked_at === null, 403);
+            abort_unless(SalesReceiptNumbers::ready(), 503);
+        }
+        $salesQuery = fn () => $demoContext ? Sale::demoQuery() : Sale::query();
         // ==========================================
         // 1. GET BASIC DATA 
         // ==========================================
         $products = Product::where('in_stock', '>', 0)->orderBy('product_name', 'asc')->get();
+        $salesImportReady = SalesReceiptNumbers::ready();
+        $user = $request->user();
+        $salesImportAdmin = $user && strtolower(trim((string) $user->role)) === 'admin'
+            && $user->is_approved && $user->revoked_at === null;
+        $salesImportPreview = null;
+        $pendingImport = $request->session()->get('pending_sales_import');
+        if ($salesImportReady && $salesImportAdmin && $pendingImport
+            && time() - $pendingImport['prepared_at'] <= 1800) {
+            $salesImportPreview = (new HistoricalSalesImport)->review($pendingImport['rows'],
+                $pendingImport['data_origin'] ?? 'historical_import', $pendingImport['selections'] ?? []);
+            $salesImportPreview['needs_resolution'] = !($pendingImport['resolved'] ?? false);
+            $salesImportPreview['summary'] = $pendingImport['summary'] ?? null;
+            $salesImportPreview['stale'] = $salesImportPreview['needs_resolution']
+                ? $salesImportPreview['unresolved'] === 0 || (bool) $salesImportPreview['errors']
+                : ($salesImportPreview['summary'] === null
+                    || HistoricalSalesImport::newSummary($salesImportPreview['rows']) !== $salesImportPreview['summary']
+                    || !isset($pendingImport['review_signature'])
+                    || !hash_equals($pendingImport['review_signature'], HistoricalSalesImport::reviewSignature($salesImportPreview['rows'])));
+            $salesImportPreview['overlap_count'] = count(array_filter($salesImportPreview['rows'],
+                fn ($row) => !empty($row['regular_overlaps'])));
+            $salesImportPreview['token'] = $pendingImport['token'];
+            $salesImportPreview['file_name'] = $pendingImport['file_name'];
+            $salesImportPreview['data_origin'] = $pendingImport['data_origin'] ?? 'historical_import';
+        }
         
         // ==========================================
         // UNIFIED SEARCH LOGIC FOR SALES LEDGER
         // ==========================================
-        $query = Sale::with('product');
+        $query = $salesQuery()->with('product');
 
         if ($request->filled('search')) {
             $search = trim((string) $request->input('search'));
@@ -34,14 +69,23 @@ class SalesController extends Controller
             $searchDates = $this->searchDates($search);
             $searchMonth = $this->searchMonth($search);
 
-            $query->where(function ($q) use ($search, $receiptId, $searchDates, $searchMonth) {
+            $query->where(function ($q) use ($search, $receiptId, $searchDates, $searchMonth, $salesImportReady) {
                 $q->where('customer_name', 'like', "%{$search}%")
                     ->orWhereHas('product', function ($subQuery) use ($search) {
-                        $subQuery->where('product_name', 'like', "%{$search}%");
+                        $subQuery->where('product_name', 'like', "%{$search}%")
+                            ->orWhere('sku', 'like', "%{$search}%");
                     });
 
+                if ($salesImportReady) {
+                    $q->orWhere('receipt_number', 'like', "%{$search}%")
+                        ->orWhere('import_product_name', 'like', "%{$search}%");
+                }
                 if ($receiptId !== null) {
-                    $q->orWhere('id', $receiptId);
+                    if ($salesImportReady) {
+                        $q->orWhere(fn ($legacy) => $legacy->whereNull('receipt_number')->where('id', $receiptId));
+                    } else {
+                        $q->orWhere('id', $receiptId);
+                    }
                 }
 
                 foreach ($searchDates as $searchDate) {
@@ -60,30 +104,30 @@ class SalesController extends Controller
             });
         }
 
-        $recentSales = $query->orderBy('created_at', 'desc')->paginate(10)->appends($request->all());
+        $recentSales = $query->orderBy('created_at', 'desc')->orderByDesc('id')->paginate(5)->appends($request->all());
 
         // ==========================================
         // 2. TOP METRIC CARDS MATH
         // ==========================================
-        $todaySales = Sale::whereDate('created_at', Carbon::today())->sum('total_amount');
-        $weekSales = Sale::whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])->sum('total_amount');
-        $monthSales = Sale::whereYear('created_at', Carbon::now()->year)->whereMonth('created_at', Carbon::now()->month)->sum('total_amount');
+        $todaySales = $salesQuery()->whereDate('created_at', Carbon::today())->sum('total_amount');
+        $weekSales = $salesQuery()->whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])->sum('total_amount');
+        $monthSales = $salesQuery()->whereYear('created_at', Carbon::now()->year)->whereMonth('created_at', Carbon::now()->month)->sum('total_amount');
 
         // ==========================================
         // 3. TOP SELLERS
         // ==========================================
-        $topSellers = Sale::with('product')
+        $topSellers = $salesQuery()->with('product')
             ->whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])
             ->select('product_id', DB::raw('SUM(quantity_sold) as total_qty'), DB::raw('SUM(total_amount) as total_revenue'))
             ->groupBy('product_id')
             ->orderByDesc('total_qty')
-            ->take(3)
+            ->take(5)
             ->get();
 
         // ==========================================
         // 4. DSS ALGORITHM: WEEKEND FORECAST
         // ==========================================
-        $forecastItem = Sale::with('product')
+        $forecastItem = $salesQuery()->with('product')
             ->whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()])
             ->select('product_id', DB::raw('SUM(quantity_sold) as total_qty'), DB::raw('SUM(total_amount) as total_revenue'))
             ->groupBy('product_id')
@@ -105,7 +149,7 @@ class SalesController extends Controller
         // 5. PEAK HOUR TRACER LOGIC
         // ==========================================
         $chartData = [0, 0, 0, 0, 0, 0]; 
-        $salesToday = Sale::whereDate('created_at', Carbon::today())->get();
+        $salesToday = $salesQuery()->whereDate('created_at', Carbon::today())->get();
         
         foreach($salesToday as $sale) {
             $hour = $sale->created_at->format('H'); 
@@ -121,14 +165,14 @@ class SalesController extends Controller
         $weeklyChartData = array_fill(0, 7, 0);
         $weekStart = Carbon::now()->startOfWeek()->startOfDay();
         $weekEnd = $weekStart->copy()->endOfWeek()->endOfDay();
-        $salesThisWeek = Sale::whereBetween('created_at', [$weekStart, $weekEnd])->get();
+        $salesThisWeek = $salesQuery()->whereBetween('created_at', [$weekStart, $weekEnd])->get();
 
         foreach ($salesThisWeek as $sale) {
             $dayIndex = $sale->created_at->dayOfWeekIso - 1;
             $weeklyChartData[$dayIndex] += (float) $sale->total_amount;
         }
 
-        return view('sales', compact('products', 'recentSales', 'todaySales', 'weekSales', 'monthSales', 'topSellers', 'chartData', 'weeklyChartData', 'forecastTitle', 'forecastText', 'forecastValue'));
+        return view('sales', compact('products', 'recentSales', 'todaySales', 'weekSales', 'monthSales', 'topSellers', 'chartData', 'weeklyChartData', 'forecastTitle', 'forecastText', 'forecastValue', 'salesImportReady', 'salesImportAdmin', 'salesImportPreview', 'demoContext'));
     }
 
     /**
@@ -217,6 +261,10 @@ class SalesController extends Controller
 
         try {
             DB::transaction(function () use ($request) {
+                $receiptsReady = SalesReceiptNumbers::ready();
+                if (Schema::hasColumn('sales', 'receipt_number') && !$receiptsReady) {
+                    throw new \RuntimeException('Sales receipt setup is incomplete. Please contact an administrator.');
+                }
                 
                 $product = Product::lockForUpdate()->findOrFail($request->product_id);
 
@@ -248,16 +296,23 @@ class SalesController extends Controller
                     'updated_at' => Carbon::now(),
                 ]);
 
+                $receipt = $receiptsReady ? SalesReceiptNumbers::nextRegular()
+                    : 'RC-' . str_pad((string) $sale->id, 5, '0', STR_PAD_LEFT);
+                if ($receiptsReady) {
+                    $sale->receipt_number = $receipt;
+                    $sale->save();
+                }
+
                 SystemAudit::record(
                     'Sales',
                     'sale_recorded',
-                    'Recorded sale RC-' . str_pad((string) $sale->id, 5, '0', STR_PAD_LEFT)
+                    'Recorded sale ' . $receipt
                         . ": {$sale->quantity_sold} x {$product->product_name} ({$product->sku}) for PHP "
                         . number_format((float) $sale->total_amount, 2)
                         . "; customer {$sale->customer_name}; {$newStockLevel} units remaining.",
                     $sale,
                     [
-                        'receipt_number' => 'RC-' . str_pad((string) $sale->id, 5, '0', STR_PAD_LEFT),
+                        'receipt_number' => $receipt,
                         'product_id' => $product->id,
                         'sku' => $product->sku,
                         'product_name' => $product->product_name,

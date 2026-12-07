@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Spatie\Activitylog\Contracts\Activity;
 
 final class SystemAudit
 {
@@ -17,7 +18,7 @@ final class SystemAudit
         ?Model $subject = null,
         array $details = [],
         ?Model $actorOverride = null
-    ): void {
+    ): ?Activity {
         $actor = $actorOverride ?? Auth::user();
 
         $activity = activity('system')
@@ -38,6 +39,6 @@ final class SystemAudit
             $activity->performedOn($subject);
         }
 
-        $activity->log($description);
+        return $activity->log($description);
     }
 }

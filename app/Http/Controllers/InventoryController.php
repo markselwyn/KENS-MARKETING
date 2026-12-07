@@ -10,6 +10,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Imports\ProductsImport;
 use Illuminate\Support\Facades\DB; 
 use App\Support\SystemAudit;
+use App\Support\RecordedSales;
 
 class InventoryController extends Controller
 {
@@ -60,7 +61,7 @@ class InventoryController extends Controller
         // ==========================================
         
         // Step A: Get IDs of products that HAVE sold in the last 45 days
-        $recentlySoldProductIds = DB::table('sales')
+        $recentlySoldProductIds = RecordedSales::business(DB::table('sales'))
             ->where('created_at', '>=', now()->subDays(45))
             ->pluck('product_id');
 
@@ -170,6 +171,7 @@ class InventoryController extends Controller
 
         // 2. Find the specific product in the database
         $product = Product::findOrFail($request->id);
+
         $before = $product->only(['sku', 'product_name', 'category', 'unit_price', 'in_stock', 'reorder_point', 'status']);
 
         // 3. DSS Logic: Recalculate status in case they changed the stock level
@@ -218,17 +220,42 @@ class InventoryController extends Controller
         // Make sure the ID exists before trying to delete it
         $request->validate(['id' => 'required|exists:products,id']);
         
-        $product = Product::findOrFail($request->id);
+        try {
+            $blocking = DB::transaction(function () use ($request): ?string {
+                // Serialize against normal sales and FK-backed restock inserts.
+                $product = Product::lockForUpdate()->findOrFail($request->id);
+                $hasSales = DB::table('sales')->where('product_id', $product->id)->exists();
+                $hasRestocks = DB::table('restocks')->where('product_id', $product->id)->exists();
+                if ($hasSales || $hasRestocks) {
+                    return 'This product cannot be deleted because it has '.
+                        ($hasSales && $hasRestocks ? 'sales and restock records' : ($hasSales ? 'sales records' : 'restock records')).
+                        '. Historical records must be preserved.';
+                }
 
-        SystemAudit::record(
-            'Inventory',
-            'product_deleted',
-            "Deleted product {$product->product_name} ({$product->sku}); its stock level was {$product->in_stock} units.",
-            $product,
-            $product->only(['sku', 'product_name', 'category', 'unit_price', 'in_stock', 'reorder_point', 'status'])
-        );
+                SystemAudit::record(
+                    'Inventory',
+                    'product_deleted',
+                    "Deleted product {$product->product_name} ({$product->sku}); its stock level was {$product->in_stock} units.",
+                    $product,
+                    $product->only(['sku', 'product_name', 'category', 'unit_price', 'in_stock', 'reorder_point', 'status'])
+                );
+                $product->delete();
 
-        $product->delete();
+                return null;
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (DB::table('sales')->where('product_id', $request->id)->exists()
+                || DB::table('restocks')->where('product_id', $request->id)->exists()) {
+                return redirect()->route('inventory.index')->withErrors([
+                    'delete' => 'This product now has sales or restock records and cannot be deleted.',
+                ]);
+            }
+            throw $e;
+        }
+
+        if ($blocking !== null) {
+            return redirect()->route('inventory.index')->withErrors(['delete' => $blocking]);
+        }
         
         return redirect()->route('inventory.index')->with('success', 'Product deleted successfully!');
     }

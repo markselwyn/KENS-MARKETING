@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\DashboardController; 
 use App\Http\Controllers\SalesController;
+use App\Http\Controllers\HistoricalSalesImportController;
 use App\Http\Controllers\ReportsController; 
 use App\Http\Controllers\DssInsightsController; 
 use App\Http\Controllers\SettingsController;
@@ -91,6 +92,10 @@ Route::middleware('auth')->group(function () {
     // ==========================================
     Route::get('/sales', [SalesController::class, 'index'])->name('sales.index');
     Route::post('/sales/store', [SalesController::class, 'store'])->name('sales.store');
+    Route::post('/sales/import/preview', [HistoricalSalesImportController::class, 'preview'])->name('sales.import.preview');
+    Route::post('/sales/import/resolve', [HistoricalSalesImportController::class, 'resolve'])->name('sales.import.resolve');
+    Route::post('/sales/import/reset', [HistoricalSalesImportController::class, 'reset'])->name('sales.import.reset');
+    Route::post('/sales/import/confirm', [HistoricalSalesImportController::class, 'confirm'])->name('sales.import.confirm');
 
     // ==========================================
     // Inventory Module

@@ -44,6 +44,13 @@ class SettingsController extends Controller
             ['changed_settings' => $changedSettings]
         );
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Application settings saved.',
+                'preferences' => $validated,
+            ]);
+        }
+
         return back()->with('success', 'Application settings saved.');
     }
 

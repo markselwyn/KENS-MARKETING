@@ -10,66 +10,29 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Support\SystemAudit;
+use App\Support\BusinessPerformanceInsights;
+use App\Support\MarkupBasedEstimate;
+use App\Support\RecordedSales;
 
 class ReportsController extends Controller
 {
     public function index(Request $request)
     {
-        $labels = [];
-        $revenueData = [];
-        $profitData = [];
-
-        // ==========================================
-        // 1. 6-MONTH CHART DATA (Updated to calculate exact profit)
-        // ==========================================
-        for ($i = 5; $i >= 0; $i--) {
-            $month = Carbon::today()->startOfMonth()->subMonths($i);
-            $label = $month->format('F');
-            if ($i == 0) $label .= ' (Current)';
-            $labels[] = $label;
-
-            // Get exact revenue for the month
-            $monthlyRevenue = Sale::whereYear('created_at', $month->year)
-                                  ->whereMonth('created_at', $month->month)
-                                  ->sum('total_amount');
-            
-            // Get exact profit for the month by subtracting the 70% baseline supplier cost
-            $monthlyProfit = DB::table('sales')
-                ->join('products', 'sales.product_id', '=', 'products.id')
-                ->whereYear('sales.created_at', $month->year)
-                ->whereMonth('sales.created_at', $month->month)
-                ->select(DB::raw('SUM(sales.total_amount - (products.unit_price * 0.70 * sales.quantity_sold)) as exact_profit'))
-                ->value('exact_profit') ?: 0;
-
-            $revenueData[] = $monthlyRevenue;
-            $profitData[] = $monthlyProfit; 
+        if ($request->has('insights_timeframe')) {
+            $validated = $request->validate([
+                'insights_timeframe' => ['required', 'string', Rule::in(BusinessPerformanceInsights::timeframes())],
+            ]);
+            return response()->json((new BusinessPerformanceInsights)->build($validated['insights_timeframe']))
+                ->header('Cache-Control', 'private, no-store, max-age=0');
         }
-
-        // ==========================================
-        // 2. DSS MACRO ANALYSIS: STAGNANT CAPITAL
-        // ==========================================
-        $stagnantProduct = DB::table('products')
-            ->leftJoin('sales', function($join) {
-                $join->on('products.id', '=', 'sales.product_id')
-                     ->where('sales.created_at', '>=', now()->subDays(45));
-            })
-            ->select('products.product_name', 'products.in_stock', 'products.unit_price', DB::raw('COALESCE(SUM(sales.quantity_sold), 0) as recent_sales'))
-            ->groupBy('products.id', 'products.product_name', 'products.in_stock', 'products.unit_price')
-            ->havingRaw('recent_sales = 0')
-            ->where('products.in_stock', '>', 0)
-            ->orderByRaw('(products.in_stock * products.unit_price) DESC')
-            ->first();
-
-        // ==========================================
-        // 3. DSS MACRO ANALYSIS: REVENUE TARGET MET
-        // ==========================================
-        $thisMonthSales = Sale::whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->sum('total_amount');
-        $lastMonthSales = Sale::whereYear('created_at', now()->subMonth()->year)->whereMonth('created_at', now()->subMonth()->month)->sum('total_amount');
-        
-        $revenueGrowth = 0;
-        if ($lastMonthSales > 0) {
-            $revenueGrowth = (($thisMonthSales - $lastMonthSales) / $lastMonthSales) * 100;
+        $dailySnapshot = (new \App\Support\DailySalesSnapshot)->build();
+        $trendBuilder = new \App\Support\ReportsRevenueTrend;
+        $trendAsOf = \Carbon\CarbonImmutable::now('Asia/Manila');
+        $revenueTrendPeriods = [];
+        foreach (\App\Support\ReportsRevenueTrend::PRESENTATION_PERIODS as $period => $label) {
+            $revenueTrendPeriods[$period] = $trendBuilder->buildForPeriod($period, $trendAsOf);
         }
+        $revenueTrend = $revenueTrendPeriods['jan_jun_2026'];
 
         // Unified archive search by name, type, generated date, or month.
         $archiveQuery = Report::query();
@@ -112,7 +75,7 @@ class ReportsController extends Controller
             ->paginate(10)
             ->withQueryString();
         
-        return view('reports', compact('labels', 'revenueData', 'profitData', 'archives', 'stagnantProduct', 'thisMonthSales', 'revenueGrowth'));
+        return view('reports', compact('revenueTrend', 'revenueTrendPeriods', 'archives', 'dailySnapshot'));
     }
 
     private function archiveSearchDates(string $search): array
@@ -178,7 +141,7 @@ class ReportsController extends Controller
             'sales_summary' => 'Sales & Revenue Summary',
             'inventory_audit' => 'Inventory & Stock Audit',
             'fast_slow' => 'Fast/Slow/Non-Moving Products',
-            'profit_margin' => 'Profit Margin Analysis'
+            'profit_margin' => 'Estimated Gross Profit Analysis (30% markup assumption)'
         ];
 
         $period = $this->resolveTimeframe($request->timeframe, Carbon::now());
@@ -249,7 +212,7 @@ class ReportsController extends Controller
 
         // 3. FAST/SLOW/NON-MOVING REPORT
         if ($type == 'fast_slow') {
-            $lastSales = DB::table('sales')
+            $lastSales = RecordedSales::business(DB::table('sales'))
                 ->select('product_id', DB::raw('MAX(created_at) as last_sold_at'))
                 ->groupBy('product_id');
 
@@ -257,6 +220,7 @@ class ReportsController extends Controller
                 ->leftJoin('sales', function($join) use ($start, $end) {
                     $join->on('products.id', '=', 'sales.product_id')
                          ->whereBetween('sales.created_at', [$start, $end]);
+                    RecordedSales::business($join);
                 })
                 ->leftJoinSub($lastSales, 'last_sales', function ($join) {
                     $join->on('products.id', '=', 'last_sales.product_id');
@@ -311,8 +275,30 @@ class ReportsController extends Controller
             ->whereBetween('created_at', [$start, $end])
             ->orderBy('created_at', 'desc')
             ->get();
+
+        if ($type === 'profit_margin') {
+            $data->each(function (Sale $sale): void {
+                $estimate = MarkupBasedEstimate::fromRevenue($sale->total_amount);
+                $sale->setAttribute('estimated_cogs_display', $estimate['estimated_cogs'] ?? null);
+                $sale->setAttribute('estimated_gross_profit_display', $estimate['estimated_gross_profit'] ?? null);
+            });
+        }
             
         return ['type' => $type, 'data' => $data];
+    }
+
+    private function estimateProfitReportTotal($sales): ?array
+    {
+        $revenueCents = 0;
+        foreach ($sales as $sale) {
+            $estimate = MarkupBasedEstimate::fromRevenue($sale->total_amount);
+            if ($estimate === null || $revenueCents > PHP_INT_MAX - $estimate['revenue_cents']) {
+                return null;
+            }
+            $revenueCents += $estimate['revenue_cents'];
+        }
+
+        return MarkupBasedEstimate::fromRevenueCents($revenueCents);
     }
 
     /**
@@ -379,7 +365,10 @@ class ReportsController extends Controller
         return view('report-print', [
             'report' => $report, 
             'type' => $reportData['type'],
-            'data' => $reportData['data']
+            'data' => $reportData['data'],
+            'financialEstimate' => $reportData['type'] === 'profit_margin'
+                ? $this->estimateProfitReportTotal($reportData['data'])
+                : null,
         ]);
     }
 
@@ -418,26 +407,32 @@ class ReportsController extends Controller
                     fputcsv($file, [$item->sku, $item->product_name, $item->category, $item->unit_price, $item->in_stock]);
                 }
             } elseif ($type == 'fast_slow') {
-                fputcsv($file, ['Rank', 'Product Name', 'Total Qty Sold', 'Gross Revenue (PHP)', 'DSS Status']);
+                fputcsv($file, ['Rank', 'Product Name', 'Total Qty Sold', 'Recorded Sales Revenue (PHP)', 'DSS Status']);
                 $rank = 1;
                 foreach ($data as $item) {
                     fputcsv($file, ["#".$rank, $item->product_name, $item->total_qty, $item->total_revenue, $item->movement_status]);
                     $rank++;
                 }
             } elseif ($type == 'profit_margin') {
-                fputcsv($file, ['Date', 'Product', 'Gross Revenue (PHP)', 'Est. Cost 70% (PHP)', 'Net Profit 30% (PHP)']);
+                fputcsv($file, [
+                    'Date', 'Product', 'Recorded Sales Revenue (PHP)', 'Estimated COGS (100/130)',
+                    'Estimated Gross Profit (30/130)', 'Estimate Note',
+                ]);
                 foreach ($data as $sale) {
-                    $rev = $sale->total_amount;
-                    // UPDATED: Polished to match dynamic Exact Profit Logic where possible. 
-                    // Note: In CSV exports without joining product tables, fallback to 30% is standard.
-                    $profit = $rev * 0.30;
-                    $cost = $rev - $profit;
-                    fputcsv($file, [$sale->created_at->format('Y-m-d'), $sale->product->product_name ?? 'N/A', $rev, $cost, $profit]);
+                    $estimate = MarkupBasedEstimate::fromRevenue($sale->total_amount);
+                    fputcsv($file, [
+                        $sale->created_at->format('Y-m-d'),
+                        $sale->import_product_name ?: ($sale->product?->product_name ?? 'N/A'),
+                        number_format((float) $sale->total_amount, 2, '.', ''),
+                        $estimate['estimated_cogs'] ?? 'Unavailable (negative or invalid amount)',
+                        $estimate['estimated_gross_profit'] ?? 'Unavailable (negative or invalid amount)',
+                        '30% markup on supplier cost; discounted sales may make this estimate too high.',
+                    ]);
                 }
             } else {
                 fputcsv($file, ['Receipt No', 'Date', 'Product', 'Qty', 'Total Amount (PHP)']);
                 foreach ($data as $sale) {
-                    fputcsv($file, ['RC-'.str_pad($sale->id, 5, '0', STR_PAD_LEFT), $sale->created_at->format('Y-m-d'), $sale->product->product_name ?? 'N/A', $sale->quantity_sold, $sale->total_amount]);
+                    fputcsv($file, [$sale->receipt_reference, $sale->created_at->format('Y-m-d'), $sale->import_product_name ?: ($sale->product?->product_name ?? 'N/A'), $sale->quantity_sold, $sale->total_amount]);
                 }
             }
             fclose($file);

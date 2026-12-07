@@ -63,7 +63,7 @@
                         <th class="border border-gray-400 px-3 py-2 font-bold text-center">Rank</th>
                         <th class="border border-gray-400 px-3 py-2 font-bold">Product Name</th>
                         <th class="border border-gray-400 px-3 py-2 font-bold text-center">Total Qty Sold</th>
-                        <th class="border border-gray-400 px-3 py-2 font-bold text-right">Gross Revenue Generated</th>
+                        <th class="border border-gray-400 px-3 py-2 font-bold text-right">Recorded Sales Revenue</th>
                         <th class="border border-gray-400 px-3 py-2 font-bold text-center">DSS Status</th>
                     </tr>
                 </thead>
@@ -99,24 +99,31 @@
                     <tr class="bg-gray-200">
                         <th class="border border-gray-400 px-3 py-2 font-bold">Date</th>
                         <th class="border border-gray-400 px-3 py-2 font-bold">Item Sold</th>
-                        <th class="border border-gray-400 px-3 py-2 font-bold text-right">Gross Revenue</th>
-                        <th class="border border-gray-400 px-3 py-2 font-bold text-right text-red-700">Est. Cost (70%)</th>
-                        <th class="border border-gray-400 px-3 py-2 font-bold text-right text-green-700">Net Profit (30%)</th>
+                        <th class="border border-gray-400 px-3 py-2 font-bold text-right">Recorded Sales Revenue</th>
+                        <th class="border border-gray-400 px-3 py-2 font-bold text-right">Estimated COGS (100/130)</th>
+                        <th class="border border-gray-400 px-3 py-2 font-bold text-right">Estimated Gross Profit (30/130)</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($data as $sale)
-                        @php 
-                            $rev = $sale->total_amount;
-                            $profit = $rev * 0.30;
-                            $cost = $rev - $profit;
-                        @endphp
                         <tr>
                             <td class="border border-gray-400 px-3 py-2">{{ $sale->created_at->format('M d, Y') }}</td>
-                            <td class="border border-gray-400 px-3 py-2">{{ $sale->product->product_name ?? 'N/A' }}</td>
-                            <td class="border border-gray-400 px-3 py-2 text-right font-medium">₱{{ number_format($rev, 2) }}</td>
-                            <td class="border border-gray-400 px-3 py-2 text-right text-red-600">- ₱{{ number_format($cost, 2) }}</td>
-                            <td class="border border-gray-400 px-3 py-2 text-right text-green-600 font-bold">+ ₱{{ number_format($profit, 2) }}</td>
+                            <td class="border border-gray-400 px-3 py-2">{{ $sale->import_product_name ?: ($sale->product?->product_name ?? 'Unknown Item') }}</td>
+                            <td class="border border-gray-400 px-3 py-2 text-right font-medium">₱{{ number_format((float) $sale->total_amount, 2) }}</td>
+                            <td class="border border-gray-400 px-3 py-2 text-right">
+                                @if ($sale->estimated_cogs_display !== null)
+                                    ₱{{ $sale->estimated_cogs_display }}
+                                @else
+                                    Unavailable
+                                @endif
+                            </td>
+                            <td class="border border-gray-400 px-3 py-2 text-right">
+                                @if ($sale->estimated_gross_profit_display !== null)
+                                    ₱{{ $sale->estimated_gross_profit_display }}
+                                @else
+                                    Unavailable
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="5" class="border border-gray-400 px-3 py-8 text-center italic text-gray-500">No sales data available.</td></tr>
@@ -124,9 +131,24 @@
                 </tbody>
                 <tfoot>
                     <tr class="bg-gray-100 font-bold">
-                        <td colspan="4" class="border border-gray-400 px-3 py-2 text-right">TOTAL NET PROFIT:</td>
-                        <td class="border border-gray-400 px-3 py-2 text-right text-green-700">₱{{ number_format($data->sum('total_amount') * 0.30, 2) }}</td>
+                        <td colspan="2" class="border border-gray-400 px-3 py-2 text-right">Report totals:</td>
+                        <td class="border border-gray-400 px-3 py-2 text-right">₱{{ $financialEstimate['recorded_revenue'] ?? number_format((float) $data->sum('total_amount'), 2) }}</td>
+                        <td class="border border-gray-400 px-3 py-2 text-right">
+                            @if ($financialEstimate)
+                                ₱{{ $financialEstimate['estimated_cogs'] }}
+                            @else
+                                Unavailable
+                            @endif
+                        </td>
+                        <td class="border border-gray-400 px-3 py-2 text-right">
+                            @if ($financialEstimate)
+                                ₱{{ $financialEstimate['estimated_gross_profit'] }}
+                            @else
+                                Unavailable
+                            @endif
+                        </td>
                     </tr>
+                    <tr><td colspan="5" class="border border-gray-400 px-3 py-2 text-sm text-gray-600">Estimates assume a regular-price sale at a 30% markup on supplier cost. Discounted sales may make them too high; estimates are not verified accounting costs or net profit.</td></tr>
                 </tfoot>
             </table>
 
@@ -145,7 +167,7 @@
                     @forelse($data as $sale)
                         <tr>
                             <td class="border border-gray-400 px-3 py-2">{{ $sale->created_at->format('M d, Y') }}</td>
-                            <td class="border border-gray-400 px-3 py-2">{{ $sale->product->product_name ?? 'N/A' }}</td>
+                            <td class="border border-gray-400 px-3 py-2">{{ $sale->import_product_name ?: ($sale->product?->product_name ?? 'Unknown Item') }}</td>
                             <td class="border border-gray-400 px-3 py-2 text-center">{{ $sale->quantity_sold }}</td>
                             <td class="border border-gray-400 px-3 py-2 text-right">₱{{ number_format($sale->total_amount, 2) }}</td>
                         </tr>

@@ -8,7 +8,7 @@
 <style>
 </style>
 
-<div class="space-y-6 print:hidden">
+<div class="inventory-overview space-y-6 print:hidden">
 
     <!-- ========================================== -->
     <!-- MINIMALIST TOAST NOTIFICATIONS             -->
@@ -38,38 +38,37 @@
     @endif
     <!-- ========================================== -->
 
-    <div class="flex justify-between items-end animate-fade-in mb-2">
+    <div class="inventory-heading flex justify-between items-end animate-fade-in mb-2">
         <div>
-            <p class="text-gray-500 text-sm">Monitor stock levels and system restock recommendations.</p>
+            <h1>Inventory Management</h1>
+            <p class="text-gray-500 text-sm">Manage your product inventory, stock levels, and product information.</p>
         </div>
         <div class="flex gap-3 ml-auto pl-4">
-            <button onclick="openImportModal()" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 hover:shadow transition-all duration-200 flex items-center gap-2">
-                <i class="fa-solid fa-file-excel text-green-600"></i> Import Excel
+            <button type="button" onclick="openImportModal()" class="inventory-import px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 hover:shadow transition-all duration-200 flex items-center gap-2">
+                <i class="fa-solid fa-file-excel text-green-600"></i> Import Products
             </button>
             
-            <button onclick="openAddProductModal()" class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 hover:shadow transition-all duration-200 flex items-center gap-2">
+            <button type="button" onclick="openAddProductModal()" class="inventory-add px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 hover:shadow transition-all duration-200 flex items-center gap-2">
                 <i class="fa-solid fa-plus"></i> Add New Product
             </button>
         </div>
     </div>
 
     <!-- 4 KPI CARDS (Strictly Global Database Stats) -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
+    <div class="inventory-kpis grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-blue-50 p-2 rounded-lg text-blue-600"><i class="fa-solid fa-boxes-stacked"></i></div>
                     <h3 class="font-medium text-gray-500 text-sm">Total SKUs</h3>
                 </div>
             </div>
             <h2 class="text-3xl font-bold text-gray-800 tracking-tight">{{ \App\Models\Product::count() }}</h2>
-            <p class="text-xs text-gray-400 mt-2">Active database records</p>
+            <p class="text-xs text-gray-400 mt-2">Products in inventory</p>
         </div>
 
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 overflow-hidden">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-green-50 p-2 rounded-lg text-green-600"><i class="fa-solid fa-peso-sign"></i></div>
                     <h3 class="font-medium text-gray-500 text-sm">Total Asset Value</h3>
                 </div>
             </div>
@@ -96,10 +95,9 @@
         </div>
 
         <!-- CLICKABLE LIMITED STOCK CARD -->
-        <div onclick="openDssModal('limitedStockModal')" class="bg-orange-50 rounded-2xl p-6 shadow-sm border border-orange-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer border-l-4 border-l-orange-500">
+        <div role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="openDssModal('limitedStockModal')" class="bg-orange-50 rounded-2xl p-6 shadow-sm border border-orange-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer border-l-4 border-l-orange-500">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-orange-100 p-2 rounded-lg text-orange-600"><i class="fa-solid fa-triangle-exclamation"></i></div>
                     <h3 class="font-medium text-orange-800 text-sm">Limited Stock</h3>
                 </div>
                 <span class="text-xs font-semibold text-orange-700 underline">View list <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i></span>
@@ -109,10 +107,9 @@
         </div>
 
         <!-- CLICKABLE OUT OF STOCK CARD -->
-        <div onclick="openDssModal('outOfStockModal')" class="bg-red-50 rounded-2xl p-6 shadow-sm border border-red-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer border-l-4 border-l-red-500">
+        <div role="button" tabindex="0" onkeydown="if(event.key === 'Enter' || event.key === ' '){event.preventDefault();this.click();}" onclick="openDssModal('outOfStockModal')" class="bg-red-50 rounded-2xl p-6 shadow-sm border border-red-100 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer border-l-4 border-l-red-500">
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-3">
-                    <div class="bg-red-100 p-2 rounded-lg text-red-600"><i class="fa-solid fa-circle-xmark"></i></div>
                     <h3 class="font-medium text-red-800 text-sm">Out of Stock</h3>
                 </div>
                 <span class="text-xs font-semibold text-red-700 underline">View list <i class="fa-solid fa-arrow-up-right-from-square ml-0.5"></i></span>
@@ -122,87 +119,11 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in delay-100">
-        
-        <div class="bg-gradient-to-br from-navy-900 to-navy-700 rounded-2xl p-6 shadow-sm border border-navy-700 text-white lg:col-span-2 hover:shadow-lg transition-shadow duration-300">
-            <div class="flex items-center gap-2 mb-6">
-                <i class="fa-solid fa-robot text-yellow-400"></i>
-                <h2 class="text-lg font-semibold">Sales Pattern & Action Center</h2>
-            </div>
-            
-            <div class="space-y-4">
-                <div class="bg-white/10 rounded-xl p-4 border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="flex gap-4 items-center">
-                        <div class="w-10 h-10 rounded bg-red-400/20 text-red-400 flex items-center justify-center text-lg shrink-0">
-                            <i class="fa-solid fa-couch"></i>
-                        </div>
-                        <div>
-                            @php
-                                $criticalItem = \App\Models\Product::where('in_stock', '<=', 0)->first();
-                            @endphp
-                            @if($criticalItem)
-                                <h4 class="font-semibold text-sm">Action Required</h4>
-                                <p class="text-xs text-gray-300 mt-0.5"><strong class="text-white">{{ $criticalItem->product_name }}</strong> is depleted. Please restock immediately.</p>
-                            @else
-                                <h4 class="font-semibold text-sm">Action Required</h4>
-                                <p class="text-xs text-gray-300 mt-0.5">Please review restock alerts on the main dashboard for depleted items.</p>
-                            @endif
-                        </div>
-                    </div>
-                    @if($criticalItem)
-                        <button onclick="openRestockModal({{ $criticalItem->id }}, '{{ addslashes($criticalItem->product_name) }}', {{ $criticalItem->in_stock }})" class="text-center text-xs bg-red-500 text-white font-semibold px-4 py-2.5 rounded-lg hover:bg-red-600 transition-colors shadow-sm whitespace-nowrap shrink-0 border border-red-400">
-                            <i class="fa-solid fa-plus mr-1"></i> Quick Restock
-                        </button>
-                    @else
-                        <a href="/dashboard" class="text-center text-xs bg-white text-navy-900 font-semibold px-4 py-2.5 rounded-lg hover:bg-gray-100 transition-colors shadow-sm whitespace-nowrap shrink-0">
-                            View Dashboard DSS
-                        </a>
-                    @endif
-                </div>
-
-                <div class="bg-white/10 rounded-xl p-4 border border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="flex gap-4 items-center">
-                        <div class="w-10 h-10 rounded bg-orange-400/20 text-orange-400 flex items-center justify-center text-lg shrink-0">
-                            <i class="fa-solid fa-tags"></i>
-                        </div>
-                        <div>
-                            <h4 class="font-semibold text-sm">{{ $stagnantTitle }}</h4>
-                            <p class="text-xs text-gray-300 mt-0.5">{{ $stagnantMessage }}</p>
-                        </div>
-                    </div>
-                    @if($stagnantValue > 0)
-                        <button onclick="openDssModal('promoModal')" class="text-xs bg-white text-navy-900 font-semibold px-4 py-2.5 rounded-lg hover:bg-gray-100 transition-colors shadow-sm whitespace-nowrap shrink-0">
-                            Suggest Markdown Promo
-                        </button>
-                    @endif
-                </div>
-
-            </div>
-        </div>
-
-        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-lg transition-shadow duration-300">
-            <h2 class="text-md font-semibold text-gray-800 mb-2">Overall Stock Availability</h2>
-            <div class="relative flex-1 w-full min-h-[180px] flex items-center justify-center">
-                <canvas id="stockHealthChart"></canvas>
-                <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-2">
-                    @php
-                        $totalCount = \App\Models\Product::count();
-                        $availableCount = \App\Models\Product::whereColumn('in_stock', '>', 'reorder_point')->count();
-                        $percentage = $totalCount > 0 ? round(($availableCount / $totalCount) * 100) : 0;
-                    @endphp
-                    <span class="text-2xl font-bold text-gray-800">
-                        {{ $percentage }}%
-                    </span>
-                    <span class="text-xs text-gray-400 font-medium">Available</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
+    <div class="inventory-content animate-fade-in delay-100">
     <!-- ========================================== -->
     <!-- MAIN PRODUCT LIST                          -->
     <!-- ========================================== -->
-    <div id="inventory-table-container" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in delay-200" style="overflow-anchor: none;">
+    <div id="inventory-table-container" class="inventory-card inventory-masterlist bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in delay-200" style="overflow-anchor: none;">
         <div class="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
             
             <!-- NEW: Dynamic Records Counter for Table Filter -->
@@ -215,6 +136,13 @@
             
             <form action="{{ route('inventory.index') }}" method="GET" class="flex flex-col sm:flex-row gap-3 w-full md:w-auto" id="filterForm" onsubmit="applyAjaxFilter(event)">
                 
+                <select name="category" id="categoryFilter" onchange="applyAjaxFilter()" class="px-3 py-2 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white transition-all cursor-pointer">
+                    <option value="all" {{ request('category') == 'all' || !request('category') ? 'selected' : '' }}>All Categories</option>
+                    @foreach($categories as $cat)
+                        <option value="{{ $cat }}" {{ request('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
+                    @endforeach
+                </select>
+
                 <select name="status" id="statusFilter" onchange="applyAjaxFilter()" class="px-3 py-2 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white transition-all cursor-pointer">
                     <option value="all" {{ request('status') == 'all' || !request('status') ? 'selected' : '' }}>All Status</option>
                     <option value="available" {{ request('status') == 'available' ? 'selected' : '' }}>Available</option>
@@ -222,30 +150,19 @@
                     <option value="out_of_stock" {{ request('status') == 'out_of_stock' ? 'selected' : '' }}>Out of Stock</option>
                 </select>
 
-                <select name="category" id="categoryFilter" onchange="applyAjaxFilter()" class="px-3 py-2 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white transition-all cursor-pointer">
-                    <option value="all" {{ request('category') == 'all' || !request('category') ? 'selected' : '' }}>All Categories</option>
-                    @foreach($categories as $cat)
-                        <option value="{{ $cat }}" {{ request('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                    @endforeach
-                </select>
-                
-                <div class="relative flex">
-                    <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-xs"></i>
-                    <input type="text" name="search" id="inventorySearchInput" value="{{ request('search') }}" onkeyup="debounceAjaxFilter()" placeholder="Search SKU or Name..." class="pl-8 pr-4 py-2 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-l-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-full sm:w-64 transition-all" autocomplete="off">
-                    <button type="submit" class="bg-navy-900 text-white px-3 py-2 rounded-r-lg text-sm font-medium hover:bg-navy-700 transition-colors">Search</button>
+                <div class="relative flex items-center">
+                    <i class="fa-solid fa-search absolute left-3 text-gray-400 text-xs" aria-hidden="true"></i>
+                    <input type="text" name="search" id="inventorySearchInput" value="{{ request('search') }}" oninput="debounceAjaxFilter()" placeholder="Search SKU or Name..." aria-label="Search inventory by SKU or product name" class="pl-8 pr-16 py-2.5 bg-gray-50 border border-gray-200 text-gray-600 text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-full sm:w-64 transition-all shadow-sm" autocomplete="off">
+                    <button type="button" class="inventory-search-clear absolute right-10 text-gray-400 hover:text-red-500 transition-colors p-1" onclick="clearInventorySearch()" aria-label="Clear product search" title="Clear search"><i class="fa-solid fa-xmark text-sm" aria-hidden="true"></i></button>
+                    <button type="submit" class="absolute right-1 bg-navy-900 hover:bg-navy-800 text-white px-3 py-1.5 rounded-md transition-colors" aria-label="Search products" title="Search"><i class="fa-solid fa-arrow-right text-xs" aria-hidden="true"></i></button>
                 </div>
 
-                @if(request('search') || (request('category') && request('category') != 'all') || (request('status') && request('status') != 'all'))
-                    <a href="{{ route('inventory.index') }}" class="clear-filter-btn flex items-center text-sm text-gray-500 hover:text-red-500 transition-colors ml-2">
-                        <i class="fa-solid fa-xmark mr-1"></i> Clear
-                    </a>
-                @endif
             </form>
 
         </div>
         
         <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left text-gray-500 relative">
+            <table class="inventory-table w-full text-sm text-left text-gray-500 relative">
                 <thead class="text-xs text-gray-700 uppercase bg-gray-50 sticky top-0 z-10 shadow-sm border-b border-gray-200">
                     <tr>
                         <th scope="col" class="px-6 py-4 font-semibold">SKU</th>
@@ -261,7 +178,7 @@
                     @forelse($products as $product)
                     <tr class="bg-white hover:bg-gray-50 transition-colors duration-200">
                         <td class="px-6 py-4 font-medium text-navy-700">{{ $product->sku }}</td>
-                        <td class="px-6 py-4 text-gray-900 font-medium">{{ $product->product_name }}</td>
+                        <td class="px-6 py-4 text-gray-900 font-medium"><span class="inventory-product-name {{ \Illuminate\Support\Str::length($product->product_name) > 40 ? 'inventory-product-name-long' : '' }}" title="{{ $product->product_name }}">{{ $product->product_name }}</span></td>
                         <td class="px-6 py-4 text-xs">{{ $product->category }}</td>
                         <td class="px-6 py-4">₱{{ number_format($product->unit_price, 2) }}</td>
                         
@@ -284,31 +201,34 @@
                         </td>
                         
                         <td class="px-6 py-4 text-right">
-                            <div class="flex justify-end gap-2">
-                                <button onclick="openRestockModal({{ $product->id }}, '{{ addslashes($product->product_name) }}', {{ $product->in_stock }})" class="px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded hover:bg-green-700 transition-colors shadow-sm flex items-center gap-1">
-                                    <i class="fa-solid fa-plus"></i> Restock
-                                </button>
-                                <button onclick="openEditProductModal(this, {{ $product->id }}, {{ $product->reorder_point }})" class="px-3 py-1.5 bg-navy-700 text-white text-xs font-medium rounded hover:bg-navy-900 transition-colors shadow-sm">Edit</button>
-                            </div>
+                            <button type="button" class="inventory-action-trigger" data-inventory-actions data-product-id="{{ $product->id }}" data-product-name="{{ $product->product_name }}" data-product-stock="{{ $product->in_stock }}" data-reorder-point="{{ $product->reorder_point }}" aria-label="Actions for {{ $product->product_name }}" aria-haspopup="menu" aria-expanded="false" aria-controls="inventory-product-actions-menu">
+                                <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                            </button>
                         </td>
                     </tr>
                     @empty
-                    <tr>
-                        <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                    <tr class="inventory-empty-row">
+                    <td colspan="7" class="px-6 py-8 text-center text-gray-500">
                             @if(request('search') || (request('category') && request('category') != 'all') || (request('status') && request('status') != 'all'))
-                                No products found matching your search criteria. <a href="{{ route('inventory.index') }}" class="text-navy-700 underline">Clear filter</a>
+                                No matching records.
                             @else
                                 No products found in the database. Add one to get started!
                             @endif
                         </td>
                     </tr>
                     @endforelse
+                    @if($products->count() > 0)
+                        @for($slot = $products->count(); $slot < $products->perPage(); $slot++)
+                            <tr class="inventory-placeholder-row" aria-hidden="true"><td colspan="7">&nbsp;</td></tr>
+                        @endfor
+                    @endif
                 </tbody>
             </table>
         </div>
         
         <div class="border-t border-gray-100 bg-gray-50 rounded-b-2xl">
-            @if(method_exists($products, 'links') && $products->hasPages())
+            <p id="inventory-fetch-error" class="px-4 pt-2 text-xs text-red-600" role="alert" hidden>Products could not be updated. Please try again.</p>
+            @if(method_exists($products, 'links'))
                 <div class="p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div class="text-sm text-gray-500 font-medium">
                         Page <span class="text-navy-900 font-bold" id="currentPageDisplay">{{ $products->currentPage() }}</span> of <span class="text-navy-900 font-bold" id="lastPageDisplay">{{ $products->lastPage() }}</span>
@@ -320,6 +240,80 @@
             @endif
         </div>
     </div>
+
+        <aside class="inventory-side-panels" aria-label="Inventory insights and availability">
+            <section class="inventory-card inventory-movement" aria-labelledby="inventory-movement-title">
+                <div class="inventory-movement-heading">
+                    <h2 id="inventory-movement-title">Inventory Sales Insights</h2>
+                    <span class="inventory-movement-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <button type="button" class="inventory-movement-more" disabled aria-label="Product movement actions (coming soon)" title="Coming soon"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></button>
+                </div>
+                <div class="inventory-movement-body">
+                    <h3>{{ $stagnantTitle }}</h3>
+                    @if($stagnantValue > 0)
+                        <dl class="inventory-movement-metrics">
+                            <div class="inventory-movement-sold">
+                                <dt><span class="inventory-movement-metric-icon" aria-hidden="true"><i class="fa-solid fa-box"></i></span><span class="inventory-movement-metric-label">Sold in 45 days</span></dt>
+                                <dd>0 units</dd>
+                            </div>
+                            <div class="inventory-movement-value">
+                                <dt><span class="inventory-movement-metric-icon" aria-hidden="true"><i class="fa-solid fa-tag"></i></span><span class="inventory-movement-metric-label">Current stock value</span></dt>
+                                <dd>&#8369;{{ number_format($stagnantValue, 2) }}</dd>
+                            </div>
+                        </dl>
+                        <button type="button" class="inventory-movement-action" onclick="openDssModal('promoModal')"><i class="fa-solid fa-tag" aria-hidden="true"></i><span>Suggest Markdown Promo</span></button>
+                    @else
+                        <p class="inventory-movement-empty">{{ $stagnantMessage }}</p>
+                    @endif
+                </div>
+            </section>
+
+        <section class="inventory-card inventory-health" aria-labelledby="inventory-health-title">
+            <h2 id="inventory-health-title">Overall Stock Availability</h2>
+            @php
+                $totalCount = \App\Models\Product::count();
+                $availableCount = \App\Models\Product::whereColumn('in_stock', '>', 'reorder_point')->count();
+                $limitedCount = \App\Models\Product::where('in_stock', '>', 0)->whereColumn('in_stock', '<=', 'reorder_point')->count();
+                $outOfStockCount = \App\Models\Product::where('in_stock', '<=', 0)->count();
+            @endphp
+            <div class="inventory-doughnut">
+                <canvas id="stockHealthChart" role="img" aria-label="Stock availability. The counts and percentages are listed below."></canvas>
+                <div class="inventory-doughnut-center">
+                    <strong>{{ number_format($totalCount) }}</strong>
+                    <span>Total SKUs</span>
+                </div>
+            </div>
+            <ul class="inventory-health-legend">
+                <li>
+                    <span class="stock-dot" style="background: #10b981" aria-hidden="true"></span>
+                    <strong>Available Stock</strong><strong>{{ number_format($availableCount) }} items</strong>
+                    <small>{{ number_format($totalCount > 0 ? $availableCount / $totalCount * 100 : 0, 1) }}% of total</small>
+                </li>
+                <li>
+                    <span class="stock-dot" style="background: #f59e0b" aria-hidden="true"></span>
+                    <strong>Limited Stock</strong><strong>{{ number_format($limitedCount) }} items</strong>
+                    <small>{{ number_format($totalCount > 0 ? $limitedCount / $totalCount * 100 : 0, 1) }}% of total</small>
+                </li>
+                <li>
+                    <span class="stock-dot" style="background: #ef4444" aria-hidden="true"></span>
+                    <strong>Out of Stock</strong><strong>{{ number_format($outOfStockCount) }} items</strong>
+                    <small>{{ number_format($totalCount > 0 ? $outOfStockCount / $totalCount * 100 : 0, 1) }}% of total</small>
+                </li>
+            </ul>
+        </section>
+        </aside>
+
+    </div>
+
+
+
+
+</div>
+
+
+<div id="inventory-product-actions-menu" class="inventory-product-menu" role="menu" aria-label="Product actions" hidden>
+    <button type="button" role="menuitem" tabindex="-1" data-inventory-action="restock"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Restock</span></button>
+    <button type="button" role="menuitem" tabindex="-1" data-inventory-action="edit"><i class="fa-solid fa-pen" aria-hidden="true"></i><span>Edit</span></button>
 </div>
 
 <!-- ALL MODALS REMAIN THE SAME BELOW -->
@@ -386,6 +380,25 @@
     </div>
 </div>
 
+<div id="addCategoryModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="addCategoryTitle">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between p-5 bg-navy-900 text-white">
+            <h3 id="addCategoryTitle" class="text-lg font-semibold">Add New Category</h3>
+            <button type="button" onclick="closeAddCategoryModal()" class="text-gray-300 hover:text-white transition-colors" aria-label="Close Add New Category"><i class="fa-solid fa-xmark text-xl" aria-hidden="true"></i></button>
+        </div>
+        <form id="addCategoryForm" class="p-6 space-y-5">
+            <div>
+                <label for="newCategoryName" class="block text-sm font-medium text-gray-700 mb-1">Category name</label>
+                <input id="newCategoryName" type="text" required class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 bg-gray-50 focus:bg-white transition-colors">
+            </div>
+            <div class="flex justify-end gap-3 border-t border-gray-100 pt-4">
+                <button type="button" onclick="closeAddCategoryModal()" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">Cancel</button>
+                <button type="submit" class="px-5 py-2.5 text-sm font-medium text-white bg-navy-900 rounded-lg hover:bg-navy-700 transition-colors">Add Category</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <form id="deleteProductForm" action="{{ route('inventory.delete') }}" method="POST" class="hidden">
     @csrf
     <input type="hidden" name="id" id="deleteProductId">
@@ -443,17 +456,34 @@
             </div>
 
             <div class="pt-4 mt-2 flex justify-between items-center border-t border-gray-100">
-                <button type="button" onclick="if(confirm('Are you sure you want to completely delete this product?')) { document.getElementById('deleteProductForm').submit(); }" class="text-sm font-medium text-red-500 hover:text-red-700 transition-colors focus:outline-none">
+                <button type="button" onclick="openDeleteProductModal(this)" class="text-sm font-medium text-red-500 hover:text-red-700 transition-colors focus:outline-none">
                     <i class="fa-solid fa-trash mr-1"></i> Delete
                 </button>
                 <div class="flex gap-3">
                     <button type="button" onclick="closeEditProductModal()" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors focus:outline-none">Cancel</button>
-                    <button type="submit" class="px-5 py-2.5 text-sm font-medium text-white bg-navy-700 rounded-lg hover:bg-navy-900 hover:shadow-lg transition-all flex items-center gap-2 focus:outline-none">
+                    <button type="submit" id="editProductSubmit" class="px-5 py-2.5 text-sm font-medium text-white bg-navy-700 rounded-lg hover:bg-navy-900 hover:shadow-lg transition-all flex items-center gap-2 focus:outline-none">
                         <i class="fa-solid fa-check"></i> Update Product
                     </button>
                 </div>
             </div>
         </form>
+    </div>
+</div>
+
+<div id="deleteProductModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4 no-print" role="alertdialog" aria-modal="true" aria-labelledby="deleteProductTitle" aria-describedby="deleteProductWarning">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between p-5 bg-red-600 text-white">
+            <h3 id="deleteProductTitle" class="text-lg font-semibold">Delete Product</h3>
+            <button type="button" onclick="closeDeleteProductModal()" class="text-red-100 hover:text-white transition-colors" aria-label="Close Delete Product"><i class="fa-solid fa-xmark text-xl" aria-hidden="true"></i></button>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-gray-700">Delete <strong id="deleteProductName" class="font-semibold text-gray-900 break-words"></strong>?</p>
+            <p id="deleteProductWarning" class="mt-2 text-sm text-red-700">This permanently deletes the product and cannot be undone.</p>
+            <div class="flex justify-end gap-3 border-t border-gray-100 pt-4 mt-5">
+                <button type="button" onclick="closeDeleteProductModal()" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">Cancel</button>
+                <button type="button" id="confirmDeleteProduct" onclick="confirmDeleteProduct()" class="px-5 py-2.5 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors">Delete Product</button>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -511,7 +541,7 @@
     <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl transform scale-95 transition-transform duration-300" id="promoModalContent">
         <div class="flex items-center justify-between p-5 border-b border-gray-100 bg-white rounded-t-2xl">
             <h3 class="text-lg font-bold text-navy-900 flex items-center gap-2">
-                <i class="fa-solid fa-tags text-orange-500"></i> DSS Capital Recovery Strategy
+                <i class="fa-solid fa-tags text-orange-500"></i> Promotional Pricing Recommendation
             </h3>
             <button onclick="closeDssModal('promoModal')" class="text-gray-400 hover:text-gray-600 focus:outline-none">
                 <i class="fa-solid fa-xmark text-xl"></i>
@@ -532,8 +562,8 @@
                     $stock = $item ? $item->in_stock : 0;
                     $tiedUp = $unitPrice * $stock;
                     
-                    $promoDiscount = 0.10; 
-                    $promoPrice = $unitPrice * (1 - $promoDiscount);
+                    $currentPriceCentavos = (int) round((float) $unitPrice * 100);
+                    $promoPrice = intdiv($currentPriceCentavos * 90 + 50, 100) / 100;
                     $projectedRecovery = $promoPrice * $stock;
                 @endphp
                 
@@ -546,7 +576,7 @@
                     <span class="font-bold text-gray-800 text-base">₱{{ number_format($unitPrice, 2) }}</span>
                 </div>
                 <div>
-                    <span class="text-xs text-gray-500 block mb-1">Capital Tied Up</span>
+                    <span class="text-xs text-gray-500 block mb-1">Current Stock Selling Value</span>
                     <span class="font-bold text-red-600 text-base">₱{{ number_format($tiedUp, 2) }}</span>
                 </div>
             </div>
@@ -565,14 +595,14 @@
                 
                 <p class="text-[11px] text-orange-800 leading-relaxed flex items-start gap-2">
                     <i class="fa-solid fa-chart-line mt-0.5 text-orange-500 shrink-0"></i>
-                    <span>This price reduction is mathematically projected to stimulate movement and recover up to <strong>₱{{ number_format($projectedRecovery, 2) }}</strong> in liquidity within 14 days without dropping below standard supplier margins.</span>
+                    <span>Potential recorded sales revenue: <strong>₱{{ number_format($projectedRecovery, 2) }}</strong> if all {{ $stock }} units are sold at the suggested promo price. This is not a sales or timing guarantee; actual acquisition costs and supplier margins have not been verified.</span>
                 </p>
             </div>
         </div>
         
         <div class="p-4 border-t border-gray-100 bg-gray-50 rounded-b-2xl flex justify-center gap-3">
             <button onclick="closeDssModal('promoModal')" class="px-8 py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors shadow-sm focus:outline-none">Close</button>
-            <a href="/dss-insights?simulate_id={{ $stagnantId }}" class="px-8 py-2.5 text-sm font-bold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-all shadow-md flex items-center gap-2 focus:outline-none group">
+            <a href="{{ route('dss-insights', ['simulate_id' => $stagnantId, 'suggested_discount' => 10]) }}" class="px-8 py-2.5 text-sm font-bold text-white bg-navy-900 rounded-lg hover:bg-navy-800 transition-all shadow-md flex items-center gap-2 focus:outline-none group">
                 <i class="fa-solid fa-layer-group text-yellow-400"></i> Simulate in DSS Insights
             </a>
         </div>
@@ -612,95 +642,79 @@
 <!-- NEW KPI DRILL-DOWN MODALS                  -->
 <!-- ========================================== -->
 
+
+@php
+    $limitedItems = \App\Models\Product::where('in_stock', '>', 0)->whereColumn('in_stock', '<=', 'reorder_point')->get();
+    $outItems = \App\Models\Product::where('in_stock', '<=', 0)->get();
+@endphp
 <!-- LIMITED STOCK MODAL -->
-<div id="limitedStockModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center transition-opacity opacity-0 no-print p-4">
-    <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[85vh] transform scale-95 transition-transform duration-300 overflow-hidden" id="limitedStockModalContent">
-        <div class="flex items-center justify-between p-5 border-b border-gray-100 bg-orange-500 text-white rounded-t-2xl shrink-0">
-            <h3 class="text-lg font-semibold flex items-center gap-2">
-                <i class="fa-solid fa-triangle-exclamation"></i> Limited Stock Items (Approaching Reorder Point)
-            </h3>
-            <button onclick="closeDssModal('limitedStockModal')" class="text-white/80 hover:text-white transition-colors focus:outline-none">
-                <i class="fa-solid fa-xmark text-xl"></i>
-            </button>
+<div id="limitedStockModal" class="inventory-stock-modal fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center transition-opacity opacity-0 no-print p-4" role="dialog" aria-modal="true" aria-labelledby="limited-stock-title" aria-describedby="limited-stock-description">
+    <div class="inventory-stock-panel bg-white rounded-2xl w-full shadow-2xl flex flex-col transform scale-95 transition-transform duration-300 overflow-hidden" id="limitedStockModalContent">
+        <div class="inventory-stock-header inventory-stock-header-limited">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <div><h3 id="limited-stock-title">Limited Stock Items (Approaching Reorder Point)</h3><p id="limited-stock-description">These items are running low. Restock to avoid stockouts.</p></div>
+            <button type="button" onclick="closeDssModal('limitedStockModal')" class="inventory-stock-dismiss" aria-label="Close limited stock items"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
-        <div class="overflow-y-auto p-0 flex-1 custom-scrollbar">
-            <table class="w-full text-sm text-left text-gray-500">
-                <thead class="text-[10px] text-gray-400 uppercase bg-white sticky top-0 border-b border-gray-100 shadow-sm z-10">
-                    <tr>
-                        <th class="px-6 py-4 font-semibold tracking-wider">SKU</th>
-                        <th class="px-6 py-4 font-semibold tracking-wider">Product Name</th>
-                        <th class="px-6 py-4 font-semibold text-center tracking-wider">In Stock</th>
-                        <th class="px-6 py-4 font-semibold text-center tracking-wider">Reorder Point</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100">
-                    @php
-                        $limitedItems = \App\Models\Product::where('in_stock', '>', 0)->whereColumn('in_stock', '<=', 'reorder_point')->get();
-                    @endphp
-                    @forelse($limitedItems as $item)
-                        <tr class="bg-white hover:bg-orange-50 transition-colors duration-200">
-                            <td class="px-6 py-4 font-mono text-navy-700 text-xs">{{ $item->sku }}</td>
-                            <td class="px-6 py-4 font-medium text-gray-900">{{ $item->product_name }}</td>
-                            <td class="px-6 py-4 text-center font-bold text-orange-600 text-lg">{{ $item->in_stock }}</td>
-                            <td class="px-6 py-4 text-center text-gray-500">{{ $item->reorder_point }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-6 py-8 text-center text-gray-500 italic">No limited stock items found. All levels are healthy!</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="inventory-stock-body">
+            <div class="inventory-stock-toolbar">
+                <label class="inventory-stock-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search limited stock by SKU or product name</span><input type="search" data-stock-search placeholder="Search by SKU or product name..." autocomplete="off"></label>
+                <span class="inventory-stock-count" data-stock-count role="status" aria-live="polite">{{ $limitedItems->count() }} items found</span>
+            </div>
+            <div class="inventory-stock-table-wrap">
+                <table class="inventory-stock-table">
+                    <thead><tr><th scope="col">SKU</th><th scope="col">Product Name</th><th scope="col" class="stock-number">In Stock</th><th scope="col" class="stock-number">Reorder Point</th><th scope="col" class="stock-action">Action</th></tr></thead>
+                    <tbody>
+                        @foreach($limitedItems as $item)
+                            <tr data-stock-row>
+                                <td class="inventory-stock-sku" data-stock-sku>{{ $item->sku }}</td>
+                                <td class="inventory-stock-name" data-stock-name>{{ $item->product_name }}</td>
+                                <td class="stock-number inventory-stock-low">{{ $item->in_stock }}</td>
+                                <td class="stock-number">{{ $item->reorder_point }}</td>
+                                <td class="stock-action"><button type="button" class="inventory-quick-restock" data-quick-restock data-product-id="{{ $item->id }}" data-product-name="{{ $item->product_name }}" data-product-stock="{{ $item->in_stock }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Quick Restock<span class="sr-only"> {{ $item->product_name }}</span></button></td>
+                            </tr>
+                        @endforeach
+                        <tr data-stock-empty @if($limitedItems->isNotEmpty()) hidden @endif><td colspan="5">No limited stock items found.</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-        <div class="p-4 border-t border-gray-100 bg-gray-50 rounded-b-2xl text-right shrink-0">
-            <button onclick="closeDssModal('limitedStockModal')" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors shadow-sm focus:outline-none">Close Window</button>
-        </div>
+        <div class="inventory-stock-footer"><button type="button" onclick="closeDssModal('limitedStockModal')">Close Window</button></div>
     </div>
 </div>
 
 <!-- OUT OF STOCK MODAL -->
-<div id="outOfStockModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center transition-opacity opacity-0 no-print p-4">
-    <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[85vh] transform scale-95 transition-transform duration-300 overflow-hidden" id="outOfStockModalContent">
-        <div class="flex items-center justify-between p-5 border-b border-gray-100 bg-red-600 text-white rounded-t-2xl shrink-0">
-            <h3 class="text-lg font-semibold flex items-center gap-2">
-                <i class="fa-solid fa-circle-xmark"></i> Out of Stock Items (Immediate Action Required)
-            </h3>
-            <button onclick="closeDssModal('outOfStockModal')" class="text-white/80 hover:text-white transition-colors focus:outline-none">
-                <i class="fa-solid fa-xmark text-xl"></i>
-            </button>
+<div id="outOfStockModal" class="inventory-stock-modal fixed inset-0 bg-gray-900/60 backdrop-blur-sm hidden z-50 flex items-center justify-center transition-opacity opacity-0 no-print p-4" role="dialog" aria-modal="true" aria-labelledby="out-stock-title" aria-describedby="out-stock-description">
+    <div class="inventory-stock-panel bg-white rounded-2xl w-full shadow-2xl flex flex-col transform scale-95 transition-transform duration-300 overflow-hidden" id="outOfStockModalContent">
+        <div class="inventory-stock-header inventory-stock-header-empty">
+            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+            <div><h3 id="out-stock-title">Out of Stock Items (Immediate Action Required)</h3><p id="out-stock-description">These products need replenishing to avoid lost sales.</p></div>
+            <button type="button" onclick="closeDssModal('outOfStockModal')" class="inventory-stock-dismiss" aria-label="Close out of stock items"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
-        <div class="overflow-y-auto p-0 flex-1 custom-scrollbar">
-            <table class="w-full text-sm text-left text-gray-500">
-                <thead class="text-[10px] text-gray-400 uppercase bg-white sticky top-0 border-b border-gray-100 shadow-sm z-10">
-                    <tr>
-                        <th class="px-6 py-4 font-semibold tracking-wider">SKU</th>
-                        <th class="px-6 py-4 font-semibold tracking-wider">Product Name</th>
-                        <th class="px-6 py-4 font-semibold text-center tracking-wider">Category</th>
-                        <th class="px-6 py-4 font-semibold text-right tracking-wider">Unit Price</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100">
-                    @php
-                        $outItems = \App\Models\Product::where('in_stock', '<=', 0)->get();
-                    @endphp
-                    @forelse($outItems as $item)
-                        <tr class="bg-white hover:bg-red-50 transition-colors duration-200">
-                            <td class="px-6 py-4 font-mono text-navy-700 text-xs">{{ $item->sku }}</td>
-                            <td class="px-6 py-4 font-medium text-gray-900">{{ $item->product_name }}</td>
-                            <td class="px-6 py-4 text-center">{{ $item->category }}</td>
-                            <td class="px-6 py-4 text-right font-bold text-gray-800">₱{{ number_format($item->unit_price, 2) }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="4" class="px-6 py-8 text-center text-green-600 font-medium italic"><i class="fa-solid fa-circle-check mr-1"></i> Amazing! There are 0 items out of stock.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+        <div class="inventory-stock-body">
+            <div class="inventory-stock-toolbar">
+                <label class="inventory-stock-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search out of stock by SKU or product name</span><input type="search" data-stock-search placeholder="Search by SKU or product name..." autocomplete="off"></label>
+                <span class="inventory-stock-count" data-stock-count role="status" aria-live="polite">{{ $outItems->count() }} items found</span>
+            </div>
+            <div class="inventory-stock-table-wrap">
+                <table class="inventory-stock-table">
+                    <thead><tr><th scope="col">SKU</th><th scope="col">Product Name</th><th scope="col">Category</th><th scope="col" class="stock-price">Unit Price</th><th scope="col" class="stock-number">In Stock</th><th scope="col" class="stock-action">Action</th></tr></thead>
+                    <tbody>
+                        @foreach($outItems as $item)
+                            <tr data-stock-row>
+                                <td class="inventory-stock-sku" data-stock-sku>{{ $item->sku }}</td>
+                                <td class="inventory-stock-name" data-stock-name>{{ $item->product_name }}</td>
+                                <td>{{ $item->category }}</td>
+                                <td class="stock-price">&#8369;{{ number_format($item->unit_price, 2) }}</td>
+                                <td class="stock-number inventory-stock-zero">{{ $item->in_stock }}</td>
+                                <td class="stock-action"><button type="button" class="inventory-quick-restock" data-quick-restock data-product-id="{{ $item->id }}" data-product-name="{{ $item->product_name }}" data-product-stock="{{ $item->in_stock }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Quick Restock<span class="sr-only"> {{ $item->product_name }}</span></button></td>
+                            </tr>
+                        @endforeach
+                        <tr data-stock-empty @if($outItems->isNotEmpty()) hidden @endif><td colspan="6">No out of stock items found.</td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-        <div class="p-4 border-t border-gray-100 bg-gray-50 rounded-b-2xl text-right shrink-0">
-            <button onclick="closeDssModal('outOfStockModal')" class="px-5 py-2.5 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors shadow-sm focus:outline-none">Close Window</button>
-        </div>
+        <div class="inventory-stock-footer"><button type="button" onclick="closeDssModal('outOfStockModal')">Close Window</button></div>
     </div>
 </div>
 
@@ -730,27 +744,123 @@
         }
     });
 
-    // --- BULLETPROOF AJAX ENGINE (UPGRADED) ---
-    let currentFetchId = 0; 
-    let currentAbortController = null;
 
-    function performAjaxFetch(url) {
+    // One floating menu avoids clipping inside the horizontally scrollable masterlist.
+    let inventoryActionTrigger = null;
+
+    function closeInventoryActions(restoreFocus = false) {
+        const menu = document.getElementById('inventory-product-actions-menu');
+        menu.hidden = true;
+        const trigger = inventoryActionTrigger;
+        inventoryActionTrigger = null;
+        if (trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+            if (restoreFocus && trigger.isConnected) trigger.focus({preventScroll: true});
+        }
+    }
+
+    function openInventoryActions(trigger, last = false) {
+        closeInventoryActions();
+        const menu = document.getElementById('inventory-product-actions-menu');
+        inventoryActionTrigger = trigger;
+        trigger.setAttribute('aria-expanded', 'true');
+        menu.setAttribute('aria-label', 'Actions for ' + trigger.dataset.productName);
+        menu.hidden = false;
+        const bounds = trigger.getBoundingClientRect();
+        const width = menu.offsetWidth, height = menu.offsetHeight;
+        const maxLeft = Math.max(8, innerWidth - width - 8);
+        const below = bounds.bottom + 6;
+        const top = below + height <= innerHeight - 8 ? below : bounds.top - height - 6;
+        menu.style.left = Math.min(maxLeft, Math.max(8, bounds.right - width)) + 'px';
+        menu.style.top = Math.max(8, Math.min(innerHeight - height - 8, top)) + 'px';
+        const actions = [...menu.querySelectorAll('[role="menuitem"]')].filter(action => !action.hidden);
+        actions[last ? actions.length - 1 : 0].focus({preventScroll: true});
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const menu = document.getElementById('inventory-product-actions-menu');
+        document.body.appendChild(menu);
+        document.addEventListener('click', event => {
+            const trigger = event.target.closest('[data-inventory-actions]');
+            if (trigger) {
+                if (trigger === inventoryActionTrigger) closeInventoryActions(true);
+                else openInventoryActions(trigger);
+                return;
+            }
+            const action = event.target.closest('[data-inventory-action]');
+            if (!action || !menu.contains(action) || !inventoryActionTrigger) return;
+            const source = inventoryActionTrigger;
+            closeInventoryActions();
+            if (action.dataset.inventoryAction === 'restock') {
+                inventoryRestockReturnFocus = source;
+                openRestockModal(Number(source.dataset.productId), source.dataset.productName, Number(source.dataset.productStock));
+                setTimeout(() => document.getElementById('restockQuantityAdded').focus({preventScroll: true}), 30);
+            } else {
+                openEditProductModal(source, Number(source.dataset.productId), Number(source.dataset.reorderPoint));
+                setTimeout(() => document.getElementById('editSku').focus({preventScroll: true}), 30);
+            }
+        });
+        document.addEventListener('pointerdown', event => {
+            if (inventoryActionTrigger && !menu.contains(event.target) && !inventoryActionTrigger.contains(event.target)) closeInventoryActions();
+        });
+        document.addEventListener('keydown', event => {
+            const trigger = event.target.closest('[data-inventory-actions]');
+            if (trigger && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+                event.preventDefault();
+                openInventoryActions(trigger, event.key === 'ArrowUp');
+                return;
+            }
+            if (!inventoryActionTrigger) return;
+            if (event.key === 'Escape') { event.preventDefault(); closeInventoryActions(true); return; }
+            if (event.key === 'Tab') { closeInventoryActions(true); return; }
+            if (!menu.contains(event.target)) return;
+            const items = [...menu.querySelectorAll('[role="menuitem"]')].filter(item => !item.hidden);
+            const index = items.indexOf(document.activeElement);
+            const next = event.key === 'ArrowDown' ? (index + 1) % items.length
+                : event.key === 'ArrowUp' ? (index + items.length - 1) % items.length
+                : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : null;
+            if (next !== null) { event.preventDefault(); items[next].focus(); }
+        });
+        window.addEventListener('resize', () => closeInventoryActions());
+        document.addEventListener('scroll', event => {
+            if (!menu.contains(event.target)) closeInventoryActions();
+        }, true);
+    });
+
+    // Keep filters and pagination on the current page without replacing the layout.
+    let currentFetchId = 0;
+    let currentAbortController = null;
+    let currentFetchUrl = null;
+    let typingTimer;
+
+    function cancelInventoryFetch() {
+        currentFetchId++;
+        currentAbortController?.abort();
+        currentAbortController = null;
+        currentFetchUrl = null;
+        document.getElementById('inventory-table-container')?.setAttribute('aria-busy', 'false');
+    }
+
+    function performAjaxFetch(url, pushHistory = true) {
+        closeInventoryActions();
         const tableContainer = document.getElementById('inventory-table-container');
         if(!tableContainer) return;
-        
-        const fetchId = ++currentFetchId;
-        
-        if (currentAbortController) {
-            currentAbortController.abort();
-        }
+        const target = new URL(url, location.href);
+        if (target.origin !== location.origin || target.pathname !== location.pathname) return;
+        if (currentFetchUrl === target.href) return;
+        cancelInventoryFetch();
+        const fetchId = currentFetchId;
         currentAbortController = new AbortController();
-        
-        tableContainer.style.pointerEvents = 'none';
-        tableContainer.style.opacity = '0.5';
-        tableContainer.style.transition = 'opacity 0.2s ease-in-out';
-        
-        fetch(url, { signal: currentAbortController.signal })
-            .then(response => response.text())
+        currentFetchUrl = target.href;
+        tableContainer.setAttribute('aria-busy', 'true');
+        const errorMessage = document.getElementById('inventory-fetch-error');
+        if (errorMessage) errorMessage.hidden = true;
+
+        fetch(target.href, { signal: currentAbortController.signal, credentials: 'same-origin', headers: {'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest'} })
+            .then(response => {
+                if (!response.ok || response.redirected) throw new Error('Inventory request failed.');
+                return response.text();
+            })
             .then(html => {
                 if (fetchId !== currentFetchId) return;
 
@@ -765,16 +875,14 @@
 
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(html, 'text/html');
-                const newContent = doc.getElementById('inventory-table-container').innerHTML;
+                const updated = doc.getElementById('inventory-table-container');
+                if (!updated) throw new Error('Inventory results unavailable.');
+                const newContent = updated.innerHTML;
                 
                 tableContainer.innerHTML = newContent;
-                tableContainer.style.pointerEvents = 'auto';
-                tableContainer.style.opacity = '1';
-                
-                window.history.pushState({}, '', url);
+                if (pushHistory && target.href !== location.href) window.history.pushState({}, '', target.href);
 
-                const urlObj = new URL(url);
-                const statusParam = urlObj.searchParams.get('status');
+                const statusParam = target.searchParams.get('status');
                 const selectElement = document.getElementById('statusFilter');
                 
                 if (selectElement) {
@@ -799,26 +907,40 @@
                 }
             })
             .catch(error => {
-                tableContainer.style.pointerEvents = 'auto';
-                if (error.name !== 'AbortError') {
-                    window.location.href = url;
+                if (fetchId === currentFetchId && error.name !== 'AbortError' && errorMessage) errorMessage.hidden = false;
+            })
+            .finally(() => {
+                if (fetchId === currentFetchId) {
+                    currentAbortController = null;
+                    currentFetchUrl = null;
+                    tableContainer.setAttribute('aria-busy', 'false');
                 }
             });
     }
 
-    let typingTimer;
     function debounceAjaxFilter() {
         clearTimeout(typingTimer);
+        cancelInventoryFetch();
         typingTimer = setTimeout(function() {
+            typingTimer = null;
             applyAjaxFilter();
-        }, 500); 
+        }, 250);
     }
 
     function applyAjaxFilter(event = null) {
         if (event) event.preventDefault();
+        clearTimeout(typingTimer);
+        typingTimer = null;
         const form = document.getElementById('filterForm');
         const searchParams = new URLSearchParams(new FormData(form)).toString();
         performAjaxFetch(form.action + '?' + searchParams);
+    }
+
+    function clearInventorySearch() {
+        const input = document.getElementById('inventorySearchInput');
+        input.value = '';
+        input.focus();
+        applyAjaxFilter();
     }
 
     document.addEventListener("DOMContentLoaded", function() {
@@ -830,6 +952,7 @@
                 
                 if (link && link.href && (link.href.includes('page=') || link.classList.contains('clear-filter-btn'))) {
                     e.preventDefault(); 
+                    if (typingTimer) { applyAjaxFilter(); return; }
                     if (document.activeElement) {
                         document.activeElement.blur();
                     }
@@ -838,6 +961,7 @@
             });
         }
     });
+    window.addEventListener('popstate', () => performAjaxFetch(location.href, false));
 
     // --- MODAL CONTROLS ---
     function openAddProductModal() {
@@ -878,6 +1002,7 @@
 
         document.getElementById('editProductId').value = productId;
         document.getElementById('deleteProductId').value = productId;
+        document.getElementById('deleteProductForm').dataset.productName = buttonElement.dataset.productName || name;
         document.getElementById('editSku').value = sku;
         document.getElementById('editName').value = name;
         document.getElementById('editPrice').value = price;
@@ -892,6 +1017,7 @@
         editModal.classList.remove('hidden');
         setTimeout(() => { editModal.classList.remove('opacity-0'); editModalContent.classList.remove('scale-95'); }, 10);
     }
+
     function closeEditProductModal() {
         const editModal = document.getElementById('editProductModal');
         const editModalContent = document.getElementById('editModalContent');
@@ -899,18 +1025,135 @@
         setTimeout(() => { editModal.classList.add('hidden'); }, 300);
     }
 
-    function addNewCategory(selectElementId) {
-        const newCategory = prompt("Enter the name of the new category:");
-        if (newCategory && newCategory.trim() !== "") {
-            const select = document.getElementById(selectElementId);
-            const cleanName = newCategory.trim();
-            const valueName = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-            const option = document.createElement('option');
-            option.value = valueName; option.text = cleanName;
-            select.add(option); select.value = valueName;
-            alert("Success! '" + cleanName + "' has been added to your categories.");
-        }
+    let inventoryChildOpener = null;
+    let inventoryChildBodyOverflow = null;
+    let categorySelectId = null;
+
+    function showInventoryChildModal(parentId, modalId) {
+        inventoryChildBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        document.getElementById(parentId).classList.add('hidden');
+        const modal = document.getElementById(modalId);
+        modal.classList.remove('hidden');
+        modal.querySelector('input, button').focus({ preventScroll: true });
     }
+
+    function hideInventoryChildModal(parentId, modalId, focusTarget = inventoryChildOpener) {
+        const modal = document.getElementById(modalId);
+        if (modal.classList.contains('hidden')) return;
+        modal.classList.add('hidden');
+        document.getElementById(parentId).classList.remove('hidden');
+        document.body.style.overflow = inventoryChildBodyOverflow ?? '';
+        inventoryChildBodyOverflow = null;
+        focusTarget?.focus({ preventScroll: true });
+        inventoryChildOpener = null;
+    }
+
+    function addNewCategory(selectElementId) {
+        inventoryChildOpener = document.activeElement;
+        categorySelectId = selectElementId;
+        document.getElementById('addCategoryForm').reset();
+        showInventoryChildModal('addProductModal', 'addCategoryModal');
+        document.getElementById('newCategoryName').focus({ preventScroll: true });
+    }
+
+    function closeAddCategoryModal() {
+        hideInventoryChildModal('addProductModal', 'addCategoryModal');
+    }
+
+    document.getElementById('addCategoryForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const input = document.getElementById('newCategoryName');
+        const cleanName = input.value.trim();
+        if (!cleanName) {
+            input.value = '';
+            input.reportValidity();
+            return;
+        }
+        const select = document.getElementById(categorySelectId);
+        const option = document.createElement('option');
+        option.value = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        option.textContent = cleanName;
+        select.add(option);
+        select.value = option.value;
+        hideInventoryChildModal('addProductModal', 'addCategoryModal', select);
+    });
+
+    function openDeleteProductModal(button) {
+        inventoryChildOpener = button;
+        document.getElementById('deleteProductName').textContent = document.getElementById('deleteProductForm').dataset.productName;
+        showInventoryChildModal('editProductModal', 'deleteProductModal');
+    }
+
+    function closeDeleteProductModal() {
+        hideInventoryChildModal('editProductModal', 'deleteProductModal');
+    }
+
+    function confirmDeleteProduct() {
+        const button = document.getElementById('confirmDeleteProduct');
+        if (button.disabled) return;
+        button.disabled = true;
+        document.getElementById('deleteProductForm').requestSubmit();
+    }
+
+    ['addCategoryModal', 'deleteProductModal'].forEach(id => {
+        const modal = document.getElementById(id);
+        const close = id === 'addCategoryModal' ? closeAddCategoryModal : closeDeleteProductModal;
+        modal.addEventListener('click', event => { if (event.target === modal) close(); });
+        modal.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+            if (event.key !== 'Tab') return;
+            const focusable = [...modal.querySelectorAll('button, input')].filter(element => !element.disabled);
+            const first = focusable[0], last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        });
+    });
+
+
+    // Stock drill-down controls reuse the existing validated Receive Shipment form.
+    let inventoryStockOpener = null;
+    let inventoryRestockReturnFocus = null;
+
+    function filterInventoryStock(modal) {
+        const query = modal.querySelector('[data-stock-search]').value.trim().toLocaleLowerCase();
+        let matches = 0;
+        modal.querySelectorAll('[data-stock-row]').forEach(row => {
+            const text = row.querySelector('[data-stock-sku]').textContent + ' ' + row.querySelector('[data-stock-name]').textContent;
+            row.hidden = !text.toLocaleLowerCase().includes(query);
+            if (!row.hidden) matches++;
+        });
+        modal.querySelector('[data-stock-count]').textContent = matches + (matches === 1 ? ' item found' : ' items found');
+        const empty = modal.querySelector('[data-stock-empty]');
+        empty.hidden = matches !== 0;
+        empty.firstElementChild.textContent = query ? 'No products match your search.' : 'No items in this stock list.';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.inventory-stock-modal').forEach(modal => {
+            modal.querySelector('[data-stock-search]').addEventListener('input', () => filterInventoryStock(modal));
+            modal.querySelectorAll('[data-quick-restock]').forEach(button => {
+                button.addEventListener('click', () => {
+                    inventoryRestockReturnFocus = inventoryStockOpener;
+                    closeDssModal(modal.id, false);
+                    modal.classList.add('hidden');
+                    openRestockModal(Number(button.dataset.productId), button.dataset.productName, Number(button.dataset.productStock));
+                    setTimeout(() => document.getElementById('restockQuantityAdded').focus({preventScroll: true}), 30);
+                });
+            });
+            modal.addEventListener('click', event => {
+                if (event.target === modal) closeDssModal(modal.id);
+            });
+            modal.addEventListener('keydown', event => {
+                if (event.key === 'Escape') { event.preventDefault(); closeDssModal(modal.id); return; }
+                if (event.key !== 'Tab') return;
+                const focusable = [...modal.querySelectorAll('button, input')].filter(element => !element.disabled && element.getClientRects().length);
+                const first = focusable[0], last = focusable[focusable.length - 1];
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+            });
+        });
+    });
 
     function openRestockModal(id, name, currentStock) {
         const restockModal = document.getElementById('restockShipmentModal');
@@ -957,12 +1200,20 @@
         const restockBox = document.getElementById('restockModalBoxContent');
         restockModal.classList.add('opacity-0'); 
         restockBox.classList.add('scale-95');
-        setTimeout(() => { restockModal.classList.add('hidden'); }, 300);
+        setTimeout(() => {
+            restockModal.classList.add('hidden');
+            if (inventoryRestockReturnFocus) { inventoryRestockReturnFocus.focus({preventScroll: true}); inventoryRestockReturnFocus = null; }
+        }, 300);
     }
 
     // THE FUNCTION THAT CONTROLS ALL DSS MODALS (Including Promo)
     function openDssModal(modalId) {
         const modal = document.getElementById(modalId);
+        if (modal.classList.contains('inventory-stock-modal')) {
+            inventoryStockOpener = document.activeElement;
+            filterInventoryStock(modal);
+            setTimeout(() => modal.querySelector('[data-stock-search]').focus({preventScroll: true}), 30);
+        }
         const content = document.getElementById(modalId + 'Content');
         modal.classList.remove('hidden');
         setTimeout(() => { 
@@ -970,13 +1221,14 @@
             content.classList.remove('scale-95'); 
         }, 10);
     }
-    function closeDssModal(modalId) {
+    function closeDssModal(modalId, restoreFocus = true) {
         const modal = document.getElementById(modalId);
         const content = document.getElementById(modalId + 'Content');
         modal.classList.add('opacity-0'); 
         content.classList.add('scale-95');
         setTimeout(() => { 
-            modal.classList.add('hidden'); 
+            modal.classList.add('hidden');
+            if (restoreFocus && modal.classList.contains('inventory-stock-modal') && inventoryStockOpener) inventoryStockOpener.focus({preventScroll: true});
         }, 300);
     }
 
@@ -989,8 +1241,8 @@
                 labels: ['Available', 'Limited Stock', 'Out of Stock'],
                 datasets: [{
                     data: [
-                        {{ \App\Models\Product::whereColumn('in_stock', '>', 'reorder_point')->count() }}, 
-                        {{ \App\Models\Product::where('in_stock', '>', 0)->whereColumn('in_stock', '<=', 'reorder_point')->count() }}, 
+                        {{ \App\Models\Product::whereColumn('in_stock', '>', 'reorder_point')->count() }},
+                        {{ \App\Models\Product::where('in_stock', '>', 0)->whereColumn('in_stock', '<=', 'reorder_point')->count() }},
                         {{ \App\Models\Product::where('in_stock', '<=', 0)->count() }}
                     ],
                     backgroundColor: ['#10B981', '#F59E0B', '#EF4444'],
@@ -998,7 +1250,7 @@
                 }]
             },
             options: {
-                responsive: true, maintainAspectRatio: false, cutout: '80%',
+                responsive: true, maintainAspectRatio: false, cutout: '68%',
                 animation: { duration: 1500, easing: 'easeOutBounce' },
                 plugins: { legend: { display: false }, tooltip: { backgroundColor: '#012C55', padding: 10, cornerRadius: 8, callbacks: { label: function(context) { return ' ' + context.label + ': ' + context.raw + ' items'; } } } }
             }

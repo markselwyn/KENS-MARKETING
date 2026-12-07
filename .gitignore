@@ -1,4 +1,11 @@
 *.log
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+storage/logs/*
+!storage/logs/.gitignore
 .DS_Store
 .env
 .env.backup

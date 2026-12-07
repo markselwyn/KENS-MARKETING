@@ -15,6 +15,7 @@ class SettingsPageTest extends TestCase
     {
         $this->get(route('settings'))->assertRedirect(route('login'));
         $this->patch(route('settings.update'))->assertRedirect(route('login'));
+        $this->patchJson(route('settings.update'))->assertUnauthorized();
         $this->patchJson(route('settings.sidebar.update'), ['sidebar_state' => 'collapsed'])->assertUnauthorized();
     }
 
@@ -124,6 +125,45 @@ class SettingsPageTest extends TestCase
         $this->assertStringContainsString('.dark .hover\\:bg-orange-50:hover', $css);
         $this->assertStringContainsString('.dark .peer:checked ~ .peer-checked\\:bg-blue-50', $css);
         $this->assertStringContainsString('color-scheme: dark;', $css);
+    }
+
+
+    public function test_automatic_saves_return_confirmed_preferences_and_only_update_the_signed_in_user(): void
+    {
+        foreach (['admin', 'staff'] as $role) {
+            $actor = $this->user($role);
+            $other = $this->user('staff');
+            $otherBefore = $other->appPreferences();
+            $preferences = ['theme' => 'dark', 'landing_page' => 'sales.index',
+                'sidebar_state' => 'collapsed', 'reduced_motion' => true];
+            $this->actingAs($actor)->patchJson(route('settings.update'), $preferences)
+                ->assertOk()->assertExactJson(['message' => 'Application settings saved.', 'preferences' => $preferences]);
+            $this->assertSame($preferences, $actor->fresh()->preferences);
+            $this->assertSame($otherBefore, $other->fresh()->appPreferences());
+            $this->assertNotSame(json_encode($preferences), DB::table('users')->where('id', $actor->id)->value('preferences'));
+            $preferences['theme'] = 'system';
+            $preferences['reduced_motion'] = false;
+            $this->patchJson(route('settings.update'), $preferences)->assertOk()
+                ->assertJsonPath('preferences.theme', 'system')->assertJsonPath('preferences.reduced_motion', false);
+            $this->assertSame($preferences, $actor->fresh()->preferences);
+        }
+    }
+
+    public function test_invalid_automatic_saves_preserve_stored_preferences_and_role_limits(): void
+    {
+        $staff = $this->user('staff');
+        $valid = ['theme' => 'light', 'landing_page' => 'dashboard',
+            'sidebar_state' => 'expanded', 'reduced_motion' => false];
+        $this->actingAs($staff);
+        $before = $staff->fresh()->appPreferences();
+        foreach ([
+            'theme' => 'unknown', 'landing_page' => 'admin.security',
+            'sidebar_state' => 'invalid', 'reduced_motion' => 'invalid',
+        ] as $field => $value) {
+            $this->patchJson(route('settings.update'), array_replace($valid, [$field => $value]))
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+            $this->assertSame($before, $staff->fresh()->appPreferences());
+        }
     }
 
     private function user(string $role, array $attributes = []): User

@@ -1,5 +1,6 @@
 @php
     $appPreferences = Auth::check() ? Auth::user()->appPreferences() : [];
+    $modernNavigation = request()->routeIs('dashboard', 'sales.*', 'inventory.*', 'reports', 'dss-insights', 'admin.security', 'profile', 'settings');
     $sidebarCollapsed = ($appPreferences['sidebar_state'] ?? 'expanded') === 'collapsed';
     $sidebarTextClass = $sidebarCollapsed ? 'text-collapsed' : 'text-expanded';
 @endphp
@@ -12,11 +13,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script>
         (() => {
-            const preference = @json($appPreferences['theme'] ?? 'system');
+            document.documentElement.dataset.themePreference = @json($appPreferences['theme'] ?? 'system');
             const media = window.matchMedia('(prefers-color-scheme: dark)');
-            const applyTheme = () => document.documentElement.classList.toggle('dark', preference === 'dark' || (preference === 'system' && media.matches));
+            const applyTheme = () => {
+                const preference = document.documentElement.dataset.themePreference;
+                document.documentElement.classList.toggle('dark', preference === 'dark' || (preference === 'system' && media.matches));
+            };
             applyTheme();
-            media.addEventListener('change', () => { if (preference === 'system') applyTheme(); });
+            media.addEventListener('change', applyTheme);
         })();
     </script>
     
@@ -60,37 +64,41 @@
         #search-results::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 8px; }
     </style>
 </head>
-<body class="bg-gray-50 text-gray-800 font-sans antialiased flex h-screen overflow-hidden {{ ($appPreferences['reduced_motion'] ?? false) ? 'reduce-motion' : '' }}">
+<body class="{{ request()->routeIs('settings') ? 'settings-shell ' : '' }}{{ request()->routeIs('profile') ? 'profile-shell ' : '' }}{{ request()->routeIs('admin.security') ? 'security-shell ' : '' }}{{ request()->routeIs('dashboard') ? 'dashboard-shell ' : (request()->routeIs('sales.*') ? 'sales-shell ' : (request()->routeIs('inventory.*') ? 'inventory-shell ' : (request()->routeIs('reports') ? 'reports-shell ' : (request()->routeIs('dss-insights') ? 'dss-shell ' : '')))) }}bg-gray-50 text-gray-800 font-sans antialiased flex h-screen overflow-hidden {{ ($appPreferences['reduced_motion'] ?? false) ? 'reduce-motion' : '' }}">
 
     <aside id="sidebar" class="bg-navy-900 text-white {{ $sidebarCollapsed ? 'w-20' : 'w-64' }} flex flex-col transition-all duration-300 ease-in-out z-20 shrink-0 relative">
         <div class="h-16 flex items-center justify-center px-4 border-b border-navy-700/50 overflow-hidden">
-            <img src="{{ asset('images/logo.png') }}" alt="Logo" class="h-8 w-auto object-contain sidebar-logo transition-transform duration-300 shrink-0">
-            <span class="font-semibold text-lg tracking-wide sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Ken's Marketing</span>
+            <img src="{{ asset('images/logo.png') }}" alt="Ken's Marketing logo" class="h-8 w-auto object-contain sidebar-logo transition-transform duration-300 shrink-0">
+            <span class="font-semibold text-lg tracking-wide sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Ken's Marketing
+                @if($modernNavigation)
+                    <small class="dashboard-brand-location">Polangui, Albay</small>
+                @endif
+            </span>
         </div>
 
         <nav class="flex-1 py-6 px-3 space-y-2 overflow-y-auto overflow-x-hidden">
             <a href="/dashboard" class="flex items-center px-3 py-3 rounded-lg transition-colors duration-200 group {{ request()->is('dashboard') ? 'bg-navy-700 text-white' : 'text-gray-300 hover:bg-navy-700/50 hover:text-white' }}" title="Dashboard">
-                <i class="fa-solid fa-chart-pie w-6 text-center text-lg shrink-0"></i>
+                <i class="fa-solid {{ $modernNavigation ? 'fa-house' : 'fa-chart-pie' }} w-6 text-center text-lg shrink-0"></i>
                 <span class="font-medium sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Dashboard</span>
             </a>
             
-            <a href="/sales" class="flex items-center px-3 py-3 rounded-lg transition-colors duration-200 group {{ request()->is('sales') ? 'bg-navy-700 text-white' : 'text-gray-300 hover:bg-navy-700/50 hover:text-white' }}" title="Sales Module">
+            <a href="/sales" class="flex items-center px-3 py-3 rounded-lg transition-colors duration-200 group {{ request()->is('sales') ? 'bg-navy-700 text-white' : 'text-gray-300 hover:bg-navy-700/50 hover:text-white' }}" title="Sales">
                 <i class="fa-solid fa-cart-shopping w-6 text-center text-lg shrink-0"></i>
-                <span class="font-medium sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Sales Module</span>
+                <span class="font-medium sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Sales</span>
             </a>
             
             <a href="/inventory" class="flex items-center px-3 py-3 rounded-lg transition-colors duration-200 group {{ request()->is('inventory') ? 'bg-navy-700 text-white' : 'text-gray-300 hover:bg-navy-700/50 hover:text-white' }}" title="Inventory">
-                <i class="fa-solid fa-boxes-stacked w-6 text-center text-lg shrink-0"></i>
+                <i class="fa-solid {{ $modernNavigation ? 'fa-box' : 'fa-boxes-stacked' }} w-6 text-center text-lg shrink-0"></i>
                 <span class="font-medium sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Inventory</span>
             </a>
             
             <a href="/reports" class="flex items-center px-3 py-3 rounded-lg transition-colors duration-200 group {{ request()->is('reports') ? 'bg-navy-700 text-white' : 'text-gray-300 hover:bg-navy-700/50 hover:text-white' }}" title="Reports">
-                <i class="fa-solid fa-file-invoice w-6 text-center text-lg shrink-0"></i>
+                <i class="fa-solid {{ $modernNavigation ? 'fa-file-lines' : 'fa-file-invoice' }} w-6 text-center text-lg shrink-0"></i>
                 <span class="font-medium sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">Reports</span>
             </a>
             
             <a href="/dss-insights" class="flex items-center px-3 py-3 rounded-lg transition-colors duration-200 group {{ request()->is('dss-insights') ? 'bg-navy-700 text-white' : 'text-gray-300 hover:bg-navy-700/50 hover:text-white' }}" title="DSS Insights">
-                <i class="fa-solid fa-lightbulb w-6 text-center text-lg shrink-0"></i>
+                <i class="fa-solid {{ $modernNavigation ? 'fa-chart-column' : 'fa-lightbulb' }} w-6 text-center text-lg shrink-0"></i>
                 <span class="font-medium sidebar-text {{ $sidebarTextClass }} whitespace-nowrap overflow-hidden">DSS Insights</span>
             </a>
 
@@ -106,12 +114,27 @@
         <form id="logout-form" action="{{ route('logout') }}" method="POST" class="hidden" style="display: none;">
             @csrf
         </form>
+        @if($modernNavigation)
+            <svg class="dashboard-sidebar-wave" viewBox="0 0 272 285" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <defs><linearGradient id="dashboard-wave-blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#00a7ff" stop-opacity=".95"/><stop offset=".55" stop-color="#0866ff" stop-opacity=".75"/><stop offset="1" stop-color="#00b4ff" stop-opacity=".18"/></linearGradient></defs>
+                <path d="M-35 25 C95 35 110 220 300 240 L300 263 C102 238 85 66 -35 44Z" fill="url(#dashboard-wave-blue)" opacity=".72"/>
+                <path d="M-30 232 C65 196 140 73 300 54 L300 78 C144 100 77 218 -30 253Z" fill="url(#dashboard-wave-blue)" opacity=".55"/>
+                @for($wave = 0; $wave < 26; $wave++)
+                    <path d="M-30 {{ 30 + $wave * 3 }} C85 {{ 52 + $wave * 3 }} 143 {{ 186 + $wave * 2 }} 300 {{ 217 + $wave * 2 }}" fill="none" stroke="url(#dashboard-wave-blue)" stroke-width=".6" opacity=".8"/>
+                    <path d="M-30 {{ 194 + $wave * 3 }} C90 {{ 172 + $wave * 2 }} 128 {{ 85 + $wave * 2 }} 300 {{ 62 + $wave * 3 }}" fill="none" stroke="url(#dashboard-wave-blue)" stroke-width=".5" opacity=".7"/>
+                @endfor
+            </svg>
+            <div class="dashboard-sidebar-note">Smart Data<br>for a Stronger<br>Business</div>
+        @endif
     </aside>
+    @if($modernNavigation)
+        <button type="button" class="dashboard-nav-backdrop" aria-label="Close navigation" onclick="document.body.classList.remove('dashboard-nav-open'); document.getElementById('sidebar-toggle').setAttribute('aria-expanded', 'false')"></button>
+    @endif
 
     <main class="flex-1 flex flex-col h-screen overflow-hidden">
         <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 z-50 shrink-0">
             <div class="flex items-center gap-4">
-                <button onclick="toggleSidebar()" class="text-gray-500 hover:text-navy-900 transition-colors focus:outline-none p-2 rounded-lg hover:bg-gray-100">
+                <button id="sidebar-toggle" type="button" aria-label="Toggle navigation" onclick="toggleSidebar()" class="text-gray-500 hover:text-navy-900 transition-colors focus:outline-none p-2 rounded-lg hover:bg-gray-100">
                     <i class="fa-solid fa-bars text-xl"></i>
                 </button>
                 <h1 class="text-xl font-semibold text-gray-800">@yield('header_title', 'Dashboard')</h1>
@@ -122,7 +145,7 @@
                 <div class="relative hidden md:block">
                     <div class="relative">
                         <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
-                        <input type="text" id="global-search-input" placeholder="Search system globally..." autocomplete="off" class="pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-72 transition-all">
+                        <input type="search" id="global-search-input" data-search-url="{{ route('global.search') }}" placeholder="{{ $modernNavigation ? 'Search products, transactions, or reports...' : 'Search system globally...' }}" autocomplete="off" aria-label="Search products, transactions, reports, and pages" aria-controls="search-results-container" aria-expanded="false" class="pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:bg-white w-72 transition-all">
                     </div>
 
                     <!-- Dropdown Results Container -->
@@ -142,7 +165,7 @@
                             @if(Auth::user()->profile_photo_path)
                                 <img src="{{ route('profile.photo') }}" alt="{{ Auth::user()->name }} profile photo" class="w-full h-full object-cover">
                             @else
-                                {{ substr(Auth::user()->name, 0, 2) }}
+                                {{ $modernNavigation ? \Illuminate\Support\Str::substr(Auth::user()->name, 0, 1) : substr(Auth::user()->name, 0, 2) }}
                             @endif
                         </div>
                         <div class="hidden md:flex flex-col text-sm text-left max-w-36">
@@ -159,7 +182,7 @@
                                     @if(Auth::user()->profile_photo_path)
                                         <img src="{{ route('profile.photo') }}" alt="{{ Auth::user()->name }} profile photo" class="w-full h-full object-cover">
                                     @else
-                                        {{ substr(Auth::user()->name, 0, 2) }}
+                                        {{ $modernNavigation ? \Illuminate\Support\Str::substr(Auth::user()->name, 0, 1) : substr(Auth::user()->name, 0, 2) }}
                                     @endif
                                 </div>
                                 <div class="min-w-0">
@@ -195,6 +218,53 @@
     </main>
 
     <script>
+        (() => {
+            const content = document.getElementById('main-content');
+            const key = 'kens-marketing:form-scroll-position';
+            let submitted = false;
+
+            document.addEventListener('submit', event => {
+                const form = event.target;
+                if (!event.defaultPrevented && form instanceof HTMLFormElement && (!form.target || form.target === '_self')) {
+                    submitted = true;
+                }
+            });
+
+            document.addEventListener('click', event => {
+                if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                const link = event.target.closest('a[href]');
+                if (!link || link.download || (link.target && link.target !== '_self')) return;
+                const destination = new URL(link.href);
+                if (destination.origin === location.origin && destination.pathname === location.pathname &&
+                    !(destination.hash && destination.search === location.search)) {
+                    submitted = true;
+                }
+            });
+
+            window.addEventListener('pagehide', () => {
+                if (!submitted) return;
+                try {
+                    sessionStorage.setItem(key, JSON.stringify({ path: location.pathname, top: content.scrollTop }));
+                } catch (_) { /* Storage may be unavailable; submission still proceeds. */ }
+            });
+
+            window.addEventListener('pageshow', () => {
+                try {
+                    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+                    sessionStorage.removeItem(key);
+                    if (saved?.path !== location.pathname || !Number.isFinite(saved.top)) return;
+                    requestAnimationFrame(() => {
+                        const behavior = content.style.scrollBehavior;
+                        content.style.scrollBehavior = 'auto';
+                        content.scrollTop = saved.top;
+                        requestAnimationFrame(() => { content.style.scrollBehavior = behavior; });
+                    });
+                } catch (_) { /* Invalid or unavailable storage should not interrupt navigation. */ }
+            });
+        })();
+    </script>
+
+    <script>
         function toggleProfileDropdown(event) {
             event.stopPropagation();
             const menu = document.getElementById('profile-dropdown-menu');
@@ -228,6 +298,11 @@
         });
 
         function toggleSidebar() {
+            if ((document.body.classList.contains('dashboard-shell') || document.body.classList.contains('sales-shell') || document.body.classList.contains('inventory-shell') || document.body.classList.contains('reports-shell') || document.body.classList.contains('dss-shell') || document.body.classList.contains('security-shell') || document.body.classList.contains('profile-shell') || document.body.classList.contains('settings-shell')) && window.matchMedia('(max-width: 760px)').matches) {
+                const open = document.body.classList.toggle('dashboard-nav-open');
+                document.getElementById('sidebar-toggle').setAttribute('aria-expanded', String(open));
+                return;
+            }
             const sidebar = document.getElementById('sidebar');
             const texts = document.querySelectorAll('.sidebar-text');
             let sidebarState;
@@ -252,6 +327,11 @@
                 sidebarState = 'expanded';
             }
 
+            const sidebarChange = new CustomEvent('sidebar-preference-change', {
+                detail: { sidebar_state: sidebarState }, cancelable: true,
+            });
+            if (!document.dispatchEvent(sidebarChange)) return;
+
             fetch('{{ route('settings.sidebar.update') }}', {
                 method: 'PATCH',
                 headers: {
@@ -270,27 +350,58 @@
         const resultsContainer = document.getElementById('search-results-container');
         const resultsBox = document.getElementById('search-results');
         let searchTimeout = null;
+        let activeSearchRequest = null;
+        let activeSearchQuery = null;
 
         searchInput.addEventListener('input', function() {
             const query = this.value.trim();
+            clearTimeout(searchTimeout);
+            if (query === activeSearchQuery) return;
+            activeSearchRequest?.abort();
+            activeSearchRequest = null;
+            activeSearchQuery = null;
+            resultsContainer.removeAttribute('aria-busy');
             
             if (query.length < 2) {
-                resultsContainer.classList.add('hidden');
+                closeSearch();
                 return;
             }
 
-            clearTimeout(searchTimeout);
             searchTimeout = setTimeout(() => {
-                fetch(`/global-search?query=${encodeURIComponent(query)}`)
-                    .then(response => response.json())
+                const controller = new AbortController();
+                activeSearchRequest = controller;
+                activeSearchQuery = query;
+                resultsContainer.setAttribute('aria-busy', 'true');
+                const loading = document.createElement('div');
+                loading.className = 'p-3 text-xs text-gray-500';
+                loading.textContent = 'Searching...';
+                resultsBox.replaceChildren(loading);
+                resultsContainer.classList.remove('hidden');
+                searchInput.setAttribute('aria-expanded', 'true');
+                fetch(searchInput.dataset.searchUrl + '?query=' + encodeURIComponent(query), {
+                    signal: controller.signal,
+                    headers: { 'Accept': 'application/json' },
+                })
+                    .then(response => {
+                        if (response.ok === false) throw new Error('Search is unavailable.');
+                        return response.json();
+                    })
                     .then(data => {
+                        if (searchInput.value.trim() !== query) return;
                         renderResults(data, query);
                         resultsContainer.classList.remove('hidden');
+                        searchInput.setAttribute('aria-expanded', 'true');
                     })
                     .catch(error => {
-                        console.error('Search error:', error);
+                        if (error.name !== 'AbortError') closeSearch();
+                    }).finally(() => {
+                        if (activeSearchRequest === controller) {
+                            activeSearchRequest = null;
+                            activeSearchQuery = null;
+                            resultsContainer.removeAttribute('aria-busy');
+                        }
                     });
-            }, 300);
+            }, 250);
         });
 
         function renderResults(data, query) {
@@ -382,15 +493,15 @@
                 hasResults = true;
                 appendHeading('Sales & Receipts', 'mt-2');
                 data.sales.forEach(sale => {
-                    let rcNum = 'RC-' + String(sale.id).padStart(5, '0');
+                    let rcNum = sale.receipt_number || ('RC-' + String(sale.id).padStart(5, '0'));
                     appendResult({
-                        href: '/sales',
+                        href: '/sales?search=' + encodeURIComponent(rcNum),
                         linkClass: 'flex items-center gap-3 p-2.5 hover:bg-green-50 rounded-lg transition-colors group cursor-pointer',
                         iconContainerClass: 'bg-green-100 text-green-600 p-1.5 rounded-md',
                         iconClass: 'fa-solid fa-receipt text-xs w-3 text-center',
                         title: '#' + rcNum,
                         titleClass: 'text-sm font-semibold text-gray-800 group-hover:text-green-700',
-                        detail: 'Sold: ' + sale.quantity_sold + 'x ' + (sale.product ? sale.product.product_name : 'Item'),
+                        detail: 'Sold: ' + sale.quantity_sold + 'x ' + (sale.import_product_name || (sale.product ? sale.product.product_name : 'Item')),
                     });
                 });
             }
@@ -428,11 +539,25 @@
 
         function closeSearch() {
             resultsContainer.classList.add('hidden');
+            searchInput.setAttribute('aria-expanded', 'false');
         }
         
         searchInput.addEventListener('click', function(e) {
             e.stopPropagation();
-            if(this.value.trim().length >= 2) resultsContainer.classList.remove('hidden');
+            if (this.value.trim().length >= 2 && resultsBox.hasChildNodes()) {
+                resultsContainer.classList.remove('hidden');
+                this.setAttribute('aria-expanded', 'true');
+            }
+        });
+        searchInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') closeSearch();
+            if (event.key === 'Enter' && !resultsContainer.classList.contains('hidden')) {
+                const firstResult = resultsBox.querySelector('a');
+                if (firstResult) {
+                    event.preventDefault();
+                    firstResult.click();
+                }
+            }
         });
     </script>
     
